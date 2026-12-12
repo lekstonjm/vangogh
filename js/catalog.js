@@ -119,6 +119,42 @@ export const PAINTINGS = [
       lights: [{ kind: 'candle', x: 695, y: 835, r: 520 }],
     },
   },
+  {
+    id: 'aurore-cephale',
+    title: "L'Aurore et Céphale",
+    artist: 'Pierre-Narcisse Guérin',
+    date: '1810',
+    medium: 'Huile sur toile, 254 × 186 cm',
+    place: 'Musée du Louvre, Paris',
+    credit: 'Reproduction : Wikimedia Commons, domaine public',
+    text: "Éprise du chasseur Céphale, l'Aurore l'enlève pendant son sommeil. Guérin saisit l'instant où la déesse, couronnée de fleurs, s'élève au-dessus de lui en semant des fleurs dans la nuit, tandis qu'un petit Amour soulève le voile. Au-dessus d'elle brille l'étoile du matin ; tout en bas, l'horizon rosit déjà. Peint dans les dernières années de l'Empire, le tableau marie la netteté néoclassique à une lumière douce et rêveuse qui annonce le romantisme.",
+    tip: "Commencez par la lumière qui tombe des mains de l'Aurore, puis descendez vers les nuages et le dormeur : c'est le chemin que suit le regard.",
+    colors: [
+      'Nuit profonde', 'Bleu de minuit', 'Bleu de Prusse', "Gris d'orage", 'Bleu crépuscule', 'Gris ardoise',
+      'Brun ombré', 'Bleu nuage', 'Bleu perle', 'Chair ombrée', 'Brume argentée', 'Blanc nacré',
+    ],
+    // Effets de lumière (coordonnées dans l'image de 1200 × 1528).
+    effects: {
+      sky: [[0, 0], [1200, 0], [1200, 1528], [0, 1528]],
+      skyExclude: [6, 9], // les corps restent calmes
+      shimmer: { speed: 0.5 },
+      // Des ondes de lumière partent de l'étoile du matin.
+      swirls: [{ x: 737, y: 136, r: 520, arms: 0, twist: 9, speed: 1 }],
+      lights: [
+        { kind: 'sparkle', x: 737, y: 136, r: 34 },
+        { kind: 'sparkle', x: 107, y: 330, r: 12 },
+        { kind: 'sparkle', x: 291, y: 227, r: 12 },
+        { kind: 'sparkle', x: 538, y: 52, r: 12 },
+        { kind: 'sparkle', x: 1079, y: 193, r: 11 },
+        { kind: 'sparkle', x: 942, y: 48, r: 10 },
+        { kind: 'sparkle', x: 148, y: 97, r: 10 },
+        { kind: 'sparkle', x: 1041, y: 139, r: 10 },
+        { kind: 'petals', x: 638, y: 98, r: 120, fall: 380, count: 8 },
+        { kind: 'petals', x: 846, y: 165, r: 120, fall: 360, count: 8 },
+        { kind: 'dawn', x: 150, y: 1320, r: 330 },
+      ],
+    },
+  },
 ];
 
 export const paintingById = (id) => PAINTINGS.find((p) => p.id === id) || PAINTINGS[0];

@@ -18,6 +18,7 @@ Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur
 | Vincent van Gogh, *La Nuit étoilée* (1889) | Wikimedia Commons, `VanGogh-starry_night_ballance1.jpg`, domaine public |
 | Georges Seurat, *Un dimanche après-midi à l'île de la Grande Jatte* (1884-1886) | Wikimedia Commons, `A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg`, domaine public (recadré sans la bordure peinte) |
 | Georges de La Tour, *Le Nouveau-né* (vers 1645-1648) | Wikimedia Commons, `Georges_de_La_Tour_-_The_New-born_-_WGA12349.jpg`, domaine public |
+| Pierre-Narcisse Guérin, *L'Aurore et Céphale* (1810) | Wikimedia Commons, `L'Aurore_et_Céphale_-_Pierre-Narcisse_Guérin_-_Musée_du_Louvre_Peintures_RF_513.jpg`, domaine public |
 
 ## Ajouter un tableau
 
@@ -29,6 +30,8 @@ python3 tools/build_painting.py source.jpg mon-tableau --colors 12 --segments 14
 Pour une peinture par points (Seurat), adoucir l'image avant l'esquisse : `--presmooth 1.6 --pencil 1.0 --shade 0.25` (réglages utilisés pour la Grande Jatte, avec `--colors 14 --segments 2200 --min-zone 0.0005`).
 
 Pour un clair-obscur, fusionner les noirs trop proches : `--merge-de 8` (Le Nouveau-né : `--colors 14 --merge-de 8 --segments 800 --min-zone 0.0009 --presmooth 1.2 --pencil 0.9 --shade 0.18`).
+
+Pour des dégradés lisses (ciels, nuages), arrondir les frontières des zones avec `--smooth 21` (L'Aurore et Céphale : `--width 1200 --colors 12 --merge-de 8 --segments 2200 --smooth 21 --min-zone 0.0006 --presmooth 0.8 --pencil 0.85 --shade 0.15`).
 
 L'outil crée `paintings/mon-tableau/` avec les fichiers suivants :
 

@@ -85,6 +85,7 @@ def main():
     ap.add_argument('--presmooth', type=float, default=0, help="adoucit l'image avant l'esquisse (utile pour la peinture par points)")
     ap.add_argument('--pencil', type=float, default=0.62, help='force du trait de crayon')
     ap.add_argument('--merge-de', type=float, default=0, help='fusionne les couleurs plus proches que cet écart (Lab), ex. 12')
+    ap.add_argument('--smooth', type=int, default=7, help='lissage des frontières des zones (taille du filtre, impair)')
     ap.add_argument('--shade', type=float, default=0, help='ombrage léger des volumes (0 à 1)')
     a = ap.parse_args()
 
@@ -139,7 +140,7 @@ def main():
 
     # 3. Retour à pleine résolution, frontières lissées
     cluster = np.asarray(Image.fromarray(cluster_small.astype(np.uint8)).resize((W, H), Image.NEAREST)).astype(np.int64)
-    cluster = mode_filter(cluster, 7)
+    cluster = mode_filter(cluster, a.smooth)
 
     # 4. Zones = parties connexes d'une même couleur ; fusion des miettes
     zone = measure.label(cluster + 1, connectivity=1, background=0)

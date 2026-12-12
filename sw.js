@@ -1,6 +1,6 @@
 // Service worker : l'atelier fonctionne entièrement hors ligne.
 // Changer VERSION à chaque mise en ligne pour renouveler le cache.
-const VERSION = 'vangogh-v8';
+const VERSION = 'vangogh-v9';
 
 const ASSETS = [
   './',
@@ -28,6 +28,10 @@ const ASSETS = [
   './paintings/nouveau-ne/sketch.jpg',
   './paintings/nouveau-ne/zones.png',
   './paintings/nouveau-ne/data.json',
+  './paintings/aurore-cephale/painting.jpg',
+  './paintings/aurore-cephale/sketch.jpg',
+  './paintings/aurore-cephale/zones.png',
+  './paintings/aurore-cephale/data.json',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
