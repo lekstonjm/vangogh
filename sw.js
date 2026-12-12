@@ -1,6 +1,6 @@
 // Service worker : l'atelier fonctionne entièrement hors ligne.
 // Changer VERSION à chaque mise en ligne pour renouveler le cache.
-const VERSION = 'vangogh-v4';
+const VERSION = 'vangogh-v5';
 
 const ASSETS = [
   './',

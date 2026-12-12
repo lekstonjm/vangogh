@@ -90,15 +90,33 @@
     </section>
 
     <section class="drawer-section switches">
-      <button class="switch" id="guideBtn" type="button" role="switch" aria-checked="true">
-        <span>Guide débutant</span><i aria-hidden="true"></i>
+      <button class="switch" id="beginnerBtn" type="button" role="switch" aria-checked="false">
+        <span>Mode débutant<small>les zones du numéro s'éclairent</small></span><i aria-hidden="true"></i>
+      </button>
+      <button class="switch" id="clipBtn" type="button" role="switch" aria-checked="true">
+        <span>Ne pas déborder<small>la brosse reste dans les zones du numéro</small></span><i aria-hidden="true"></i>
       </button>
       <button class="switch" id="numbersBtn" type="button" role="switch" aria-checked="true">
         <span>Numéros</span><i aria-hidden="true"></i>
       </button>
       <button class="switch" id="lightsBtn" type="button" role="switch" aria-checked="true">
-        <span>Lumières vivantes</span><i aria-hidden="true"></i>
+        <span>Lumières vivantes<small id="lightsInfo">quand le tableau sera révélé</small></span><i aria-hidden="true"></i>
       </button>
+    </section>
+
+    <section class="drawer-section debug" id="debugPanel" hidden>
+      <span class="label">Debug</span>
+      <div class="debug-row">
+        <button class="act" id="revealAllBtn" type="button"><span>Tout révéler</span></button>
+        <button class="act" id="eraseAllBtn" type="button"><span>Tout effacer</span></button>
+      </div>
+      <button class="switch" id="forceLightsBtn" type="button" role="switch" aria-checked="false">
+        <span>Lumières sans attendre</span><i aria-hidden="true"></i>
+      </button>
+      <label class="slider">
+        <span class="label">Intensité des lumières <output id="gainOut">1,0</output></span>
+        <input type="range" id="gainInput" min="0" max="300" value="100">
+      </label>
     </section>
 
     <section class="drawer-section actions">
@@ -149,10 +167,11 @@
       </button>
     </form>
     <ol class="steps">
-      <li><strong>Ouvrez le menu</strong> <span class="kbd">☰</span> et choisissez une couleur numérotée : les zones qui portent son numéro s'éclairent.</li>
-      <li><strong>Peignez ces zones</strong> à la brosse : le tableau apparaît, avec la touche du peintre, et la lumière s'y anime.</li>
+      <li><strong>Ouvrez le menu</strong> <span class="kbd">☰</span> et choisissez une couleur numérotée.</li>
+      <li><strong>Peignez les zones qui portent son numéro</strong> à la brosse : le tableau apparaît, avec la touche du peintre.</li>
       <li><strong>Avec une autre couleur</strong> (ou votre propre nuance), vous le réinterprétez : la lumière et les touches restent, la teinte est la vôtre.</li>
-      <li><strong>Le guide débutant</strong> empêche de déborder. Désactivez-le pour peindre librement.</li>
+      <li><strong>Quand tout est révélé</strong>, le tableau s'éveille : les étoiles scintillent, la lune respire, le ciel tourbillonne.</li>
+      <li><strong>Pour vous aider</strong>, le menu propose le mode débutant (les zones du numéro s'éclairent) et « ne pas déborder ».</li>
     </ol>
     <p class="help-foot">Deux doigts : zoomer et déplacer. Toucher à deux doigts : annuler. Appui long sur une zone : prendre sa couleur. Tout est enregistré automatiquement.</p>
     <form method="dialog"><button class="text-btn primary" value="ok">Commencer à peindre</button></form>

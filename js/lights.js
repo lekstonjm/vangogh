@@ -65,6 +65,8 @@ export class Lights {
     this.fx = null;
     this.on = false;
     this.full = false; // tableau original affiché : tout s'anime
+    this.gain = 1;     // intensité des effets
+    this.fadeStart = 0; // apparition progressive (récompense)
     this.raf = 0;
     this.last = 0;
     this.loop = this.loop.bind(this);
@@ -152,7 +154,9 @@ export class Lights {
     this.updateMask();
   }
 
-  setOn(on) {
+  // fade : les lumières s'allument lentement, comme une récompense.
+  setOn(on, fade = false) {
+    if (on && !this.on && fade) this.fadeStart = performance.now();
     this.on = on;
     this.sync();
   }
@@ -174,6 +178,8 @@ export class Lights {
     this.raf = requestAnimationFrame(this.loop);
     if (now - this.last < FRAME) return;
     this.last = now;
+    const f = this.fadeStart ? Math.min(1, (now - this.fadeStart) / 3500) : 1;
+    this.g = this.gain * f * f * (3 - 2 * f);
     this.draw(now / 1000);
   }
 
@@ -191,7 +197,7 @@ export class Lights {
     for (let i = 0; i < n; i++) {
       let v = 0;
       for (let j = 0; j < terms.length; j++) v += terms[j].s[i] * cs[j] - terms[j].co[i] * sn[j];
-      const g = 128 + v * 46 * (0.55 + L[i]);
+      const g = 128 + v * 95 * this.g * (0.55 + L[i]);
       const o = i * 4;
       d[o] = g + 6; d[o + 1] = g + 3; d[o + 2] = g - 2; // un soupçon de chaleur
       d[o + 3] = sky[i] * 255;
@@ -211,32 +217,33 @@ export class Lights {
     const k = FW / this.pt.W;
     c.clearRect(0, 0, FW, FH);
     c.globalCompositeOperation = 'lighter';
+    const A = (a) => Math.max(0, Math.min(1, a * this.g));
     for (const [i, l] of (this.fx.lights || []).entries()) {
       const ph = i * 2.399; // phases décalées, d'une lumière à l'autre
       const x = l.x * k, y = l.y * k, r = l.r * k;
       if (l.kind === 'moon') {
         // La lune respire lentement, et une onde de lumière s'en éloigne.
         const breath = 0.5 + 0.5 * Math.sin(t * 0.7);
-        c.globalAlpha = 0.16 + 0.14 * breath;
-        const R = r * (1.05 + 0.05 * breath);
+        c.globalAlpha = A(0.3 + 0.25 * breath);
+        const R = r * (1.05 + 0.1 * breath);
         c.drawImage(HALO, x - R, y - R, 2 * R, 2 * R);
         for (const off of [0, 0.5]) {
           const u = (t / 7 + off) % 1;
           const RR = r * (0.7 + 0.9 * u);
-          c.globalAlpha = 0.22 * Math.sin(Math.PI * u);
+          c.globalAlpha = A(0.5 * Math.sin(Math.PI * u));
           c.drawImage(RING, x - RR, y - RR, 2 * RR, 2 * RR);
         }
       } else if (l.kind === 'window') {
         const f = 0.5 + 0.3 * Math.sin(t * 3.1 + ph) + 0.2 * Math.sin(t * 7.3 + ph * 2);
-        c.globalAlpha = 0.18 + 0.3 * f;
-        const R = r * 1.8;
+        c.globalAlpha = A(0.35 + 0.5 * f);
+        const R = r * 2.4;
         c.drawImage(WINDOW, x - R, y - R, 2 * R, 2 * R);
       } else {
         // Les étoiles scintillent, chacune à son rythme.
         const a = 0.5 + 0.5 * Math.sin(t * (1.3 + (i % 5) * 0.23) + ph);
         const b = 0.5 + 0.5 * Math.sin(t * (3.7 + (i % 3) * 0.6) + ph * 3);
-        c.globalAlpha = 0.1 + 0.22 * a * (0.55 + 0.45 * b);
-        const R = r * (0.95 + 0.12 * a);
+        c.globalAlpha = A(0.22 + 0.5 * a * (0.5 + 0.5 * b));
+        const R = r * (0.95 + 0.25 * a);
         c.drawImage(STAR, x - R, y - R, 2 * R, 2 * R);
       }
     }

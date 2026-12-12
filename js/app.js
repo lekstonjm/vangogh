@@ -47,21 +47,27 @@ const loaded = new Map();
 /* ------------------------------------------------------------------ */
 const prefs = loadPrefs();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Mode debug (?debug dans l'adresse) : tout révéler, forcer les lumières, régler leur intensité.
+const DEBUG = new URLSearchParams(location.search).has('debug');
 const state = {
   paintingId: prefs.paintingId || null,
   tool: BRUSHES[prefs.tool] ? prefs.tool : 'brosse',
   size: prefs.size || 30,
   colorIndex: 0, // numéro choisi (0 = n°1), ou null pour une nuance libre
   custom: prefs.custom || '#c84b31',
-  guide: prefs.guide !== false,
+  beginner: prefs.beginner === true, // mode débutant : zones du numéro en surbrillance
+  clip: prefs.clip !== false,        // ne pas déborder des zones du numéro
   numbers: prefs.numbers !== false,
   lights: prefs.lights ?? !reducedMotion,
   original: false,
+  gain: prefs.gain || 1,
+  forceLights: false, // debug
+  complete: false,    // toutes les zones peintes : les lumières s'allument
 };
 
 function persistPrefs() {
-  const { paintingId, tool, size, custom, guide, numbers, lights: l } = state;
-  savePrefs({ paintingId, tool, size, custom, guide, numbers, lights: l });
+  const { paintingId, tool, size, custom, beginner, clip, numbers, lights: l, gain } = state;
+  savePrefs({ paintingId, tool, size, custom, beginner, clip, numbers, lights: l, gain });
 }
 
 const W = () => dims.W;
@@ -142,11 +148,13 @@ async function openPainting(id) {
   $('wtArtist').textContent = `${p.artist} · ${p.date}`;
   document.title = `${p.title} · Vangogh`;
   buildSwatches();
-  updateProgress();
+  lights.setup(pt, p.effects);
+  state.complete = false;
+  lastCoverage = null;
+  updateProgress(); // allume les lumières si le tableau est déjà terminé
+  syncLights();
   selectColor(firstUnfinished());
   updateCursorSize();
-  lights.setup(pt, p.effects);
-  lights.setOn(state.lights);
   $('loading').hidden = true;
   persistPrefs();
 }
@@ -209,7 +217,7 @@ function selectColor(k, announce = false) {
   if (announce) {
     toast(k === null
       ? 'Votre nuance : le tableau apparaît dans votre couleur.'
-      : `${k + 1} · ${pt.palette[k].name}${state.guide ? ' — ses zones sont éclairées' : ''}`);
+      : `${k + 1} · ${pt.palette[k].name}${state.beginner ? ' — ses zones sont éclairées' : ''}`);
   }
 }
 
@@ -236,7 +244,7 @@ function buildReveal(hex) {
 
 function drawGuide() {
   guideCtx.clearRect(0, 0, W(), H());
-  if (!maskCanvas || !state.guide) return;
+  if (!maskCanvas || !state.beginner) return;
   guideCtx.globalAlpha = 0.4;
   guideCtx.fillStyle = currentHex();
   guideCtx.fillRect(0, 0, W(), H());
@@ -267,9 +275,16 @@ function updateProgress() {
   if (before && k !== null && before.left[k] > 0 && left[k] === 0) {
     toast(`Toutes les zones n°${k + 1} sont peintes !`);
   }
-  if (before && before.done < total && done === total) {
-    toast('Le tableau est entièrement révélé. Bravo !', 5000);
+  const complete = done === total;
+  if (complete !== state.complete) {
+    state.complete = complete;
+    syncLights(complete);
+    if (complete && before) {
+      closeMenu();
+      toast(state.lights ? 'Le tableau est entièrement révélé… regardez-le s\'éveiller.' : 'Le tableau est entièrement révélé. Bravo !', 6000);
+    }
   }
+  $('lightsInfo').textContent = complete ? '' : 'quand le tableau sera révélé';
 }
 
 let progressTimer = null;
@@ -335,10 +350,16 @@ function setSize(v) {
 
 const setSwitch = (btn, on) => btn.setAttribute('aria-checked', String(on));
 
-function setGuide(on) {
-  state.guide = on;
-  setSwitch($('guideBtn'), on);
+function setBeginner(on) {
+  state.beginner = on;
+  setSwitch($('beginnerBtn'), on);
   if (pt) drawGuide();
+  persistPrefs();
+}
+
+function setClip(on) {
+  state.clip = on;
+  setSwitch($('clipBtn'), on);
   persistPrefs();
 }
 
@@ -352,8 +373,14 @@ function setNumbers(on) {
 function setLights(on) {
   state.lights = on;
   setSwitch($('lightsBtn'), on);
-  lights.setOn(on);
+  syncLights();
   persistPrefs();
+}
+
+// Les lumières sont la récompense : elles s'allument quand tout est révélé.
+function syncLights(fade = false) {
+  lights.gain = state.gain;
+  lights.setOn(state.lights && (state.complete || state.forceLights), fade);
 }
 
 function updateCursorSize() {
@@ -467,10 +494,10 @@ function render() {
     paintCtx.restore();
     return;
   }
-  // Le geste, limité aux zones du numéro si le guide est actif, rempli du tableau.
+  // Le geste, limité aux zones du numéro si « ne pas déborder » est actif, rempli du tableau.
   previewCtx.globalCompositeOperation = 'copy';
   previewCtx.drawImage(strokeCanvas, 0, 0);
-  if (state.guide && maskCanvas) {
+  if (state.clip && maskCanvas) {
     previewCtx.globalCompositeOperation = 'destination-in';
     previewCtx.drawImage(maskCanvas, 0, 0);
   }
@@ -729,7 +756,8 @@ $('helpBtn').addEventListener('click', () => { closeMenu(); $('help').showModal(
 $('galleryBtn').addEventListener('click', openGallery);
 $('exportBtn').addEventListener('click', exportImage);
 $('workTitle').addEventListener('click', openCartel);
-$('guideBtn').addEventListener('click', () => setGuide(!state.guide));
+$('beginnerBtn').addEventListener('click', () => setBeginner(!state.beginner));
+$('clipBtn').addEventListener('click', () => setClip(!state.clip));
 $('numbersBtn').addEventListener('click', () => setNumbers(!state.numbers));
 $('lightsBtn').addEventListener('click', () => setLights(!state.lights));
 $('clearBtn').addEventListener('click', () => { closeMenu(); $('confirm').showModal(); });
@@ -740,6 +768,35 @@ $('confirm').addEventListener('close', () => {
   history.commit({ x: 0, y: 0, w: W(), h: H() });
   changed();
 });
+
+// Debug : voir le résultat sans tout peindre.
+if (DEBUG) {
+  $('debugPanel').hidden = false;
+  const setGain = (g) => {
+    state.gain = g;
+    $('gainInput').value = Math.round(g * 100);
+    $('gainOut').textContent = g.toFixed(1).replace('.', ',');
+    lights.gain = g;
+    persistPrefs();
+  };
+  setGain(state.gain);
+  $('gainInput').addEventListener('input', (e) => setGain(+e.target.value / 100));
+  $('forceLightsBtn').addEventListener('click', () => {
+    state.forceLights = !state.forceLights;
+    setSwitch($('forceLightsBtn'), state.forceLights);
+    syncLights();
+  });
+  const paintAll = (fill) => {
+    history.begin();
+    paintCtx.clearRect(0, 0, W(), H());
+    if (fill) paintCtx.drawImage(pt.painting, 0, 0);
+    history.commit({ x: 0, y: 0, w: W(), h: H() });
+    changed();
+    updateProgress();
+  };
+  $('revealAllBtn').addEventListener('click', () => paintAll(true));
+  $('eraseAllBtn').addEventListener('click', () => paintAll(false));
+}
 
 for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
@@ -773,7 +830,8 @@ async function init() {
   drawer.inert = true;
   setTool(state.tool);
   setSize(state.size);
-  setGuide(state.guide);
+  setBeginner(state.beginner);
+  setClip(state.clip);
   setNumbers(state.numbers);
   setSwitch($('lightsBtn'), state.lights);
   $('colorInput').value = state.custom;
