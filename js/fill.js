@@ -1,12 +1,13 @@
 // Pot de peinture : remplissage par balayage de lignes.
 // Les traits du dessin (calque « lines ») servent de frontière ; la couleur
 // déborde ensuite légèrement sous les traits pour ne laisser aucun liseré.
-import { W, H } from './config.js';
+import { dims } from './config.js';
 
 const LINE_ALPHA = 110;
 const TOLERANCE = 48;
 
 export function floodFill(paintCtx, lineData, x0, y0, rgb, opacity) {
+  const { W, H } = dims;
   const x = Math.floor(x0), y = Math.floor(y0);
   if (x < 0 || y < 0 || x >= W || y >= H) return null;
   const L = lineData.data;

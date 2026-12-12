@@ -1,7 +1,7 @@
 // Historique annuler / rétablir.
 // Seule la zone touchée par chaque geste est conservée (avant / après),
 // ce qui garde la mémoire raisonnable même sur tablette.
-import { W, H } from './config.js';
+import { dims } from './config.js';
 
 export class History {
   constructor(ctx, limit = 60) {
@@ -11,18 +11,24 @@ export class History {
     this.redoStack = [];
     // Copie de la peinture au début du geste en cours.
     this.before = document.createElement('canvas');
-    this.before.width = W;
-    this.before.height = H;
     this.beforeCtx = this.before.getContext('2d');
+    this.resize();
     this.onChange = () => {};
   }
 
+  resize() {
+    this.before.width = dims.W;
+    this.before.height = dims.H;
+  }
+
   begin() {
+    const { W, H } = dims;
     this.beforeCtx.clearRect(0, 0, W, H);
     this.beforeCtx.drawImage(this.ctx.canvas, 0, 0);
   }
 
   commit(box) {
+    const { W, H } = dims;
     const x = Math.max(0, Math.floor(box.x));
     const y = Math.max(0, Math.floor(box.y));
     const w = Math.min(W, Math.ceil(box.x + box.w)) - x;

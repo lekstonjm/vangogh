@@ -3,6 +3,7 @@
 // déjà dessinés derrière elle (occlusion), ce qui produit des zones fermées
 // propres au pot de peinture.
 import { rng } from './config.js';
+import { REGIONS as NUIT_ETOILEE } from './paintings/nuit-etoilee.js';
 
 const INK = '#2a211b';
 
@@ -319,16 +320,37 @@ function drawBedroom(ctx) {
 
 /* ------------------------------------------------------------------ */
 
+const NUIT_TEXT = "Interné à sa demande à l'asile Saint-Paul-de-Mausole, à Saint-Rémy-de-Provence, Van Gogh peint la vue de sa fenêtre telle qu'il l'a contemplée avant l'aube. Le village et le cyprès sont en partie recomposés de mémoire. Le ciel tourbillonne, les étoiles rayonnent en halos concentriques ; la flèche de l'église rappelle plutôt sa Hollande natale.";
+
 export const TEMPLATES = [
   {
+    id: 'nuit-etoilee-tableau',
+    kind: 'painting',
+    variant: 'Le tableau',
+    title: 'La Nuit étoilée',
+    artist: 'Vincent van Gogh',
+    date: 'juin 1889',
+    medium: 'Huile sur toile, 73,7 × 92,1 cm',
+    place: 'Museum of Modern Art, New York',
+    credit: 'Reproduction : Wikimedia Commons, domaine public',
+    palette: 'nuit-etoilee',
+    image: 'images/nuit-etoilee.jpg',
+    width: 1600,
+    height: 1280,
+    regions: NUIT_ETOILEE,
+    text: NUIT_TEXT,
+    tip: "Touchez une zone avec le pot pour la recolorer : la lumière et les empâtements de Van Gogh restent visibles. Les pinceaux recolorent à main levée ; la gomme rend sa couleur au tableau.",
+  },
+  {
     id: 'nuit-etoilee',
+    variant: 'Au trait',
     title: 'La Nuit étoilée',
     artist: 'Vincent van Gogh',
     date: 'juin 1889',
     medium: 'Huile sur toile, 73,7 × 92,1 cm',
     place: 'Museum of Modern Art, New York',
     palette: 'nuit-etoilee',
-    text: "Interné à sa demande à l'asile Saint-Paul-de-Mausole, à Saint-Rémy-de-Provence, Van Gogh peint la vue de sa fenêtre telle qu'il l'a contemplée avant l'aube. Le village et le cyprès sont en partie recomposés de mémoire. Le ciel tourbillonne, les étoiles rayonnent en halos concentriques ; la flèche de l'église rappelle plutôt sa Hollande natale.",
+    text: NUIT_TEXT,
     tip: "Choisissez l'empâtement et suivez le mouvement des tourbillons : chez Van Gogh, la direction de la touche dessine autant que la ligne.",
     draw: drawStarryNight,
   },

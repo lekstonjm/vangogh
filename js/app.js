@@ -1,9 +1,10 @@
-import { W, H, PAPER, clamp, rng, hexToRgb, rgbToHex } from './config.js';
+import { dims, PAPER, clamp, rng, hexToRgb, rgbToHex } from './config.js';
 import { PALETTES, paletteById } from './palettes.js';
 import { TEMPLATES, templateById } from './templates.js';
 import { BRUSHES } from './brushes.js';
 import { floodFill } from './fill.js';
 import { History } from './history.js';
+import { buildRegionMap, drawRegionEdges, fillRegion, countPainted } from './regions.js';
 import { saveWork, loadWork, listWorks, loadPrefs, savePrefs, requestPersistence } from './storage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,10 +24,48 @@ const cursorEl = $('cursor');
 const history = new History(paintCtx);
 let lineData = null;
 
+// Taille de la toile en cours (reprise de dims, partagée avec les autres modules).
+let W = dims.W;
+let H = dims.H;
+
+// Mode « tableau » : on recolore une reproduction en gardant sa lumière.
+let mode = 'lines';
+let regionMap = null;
+let currentImage = null;
+const regionMaps = new Map();
+const images = new Map();
+
 const TOOL_HINTS = {
   pot: "Remplit une zone délimitée par les contours. Cliquez sur une surface déjà peinte pour en changer la couleur.",
   pipette: 'Prélève une couleur sur la toile.',
 };
+const PAINTING_HINTS = {
+  pot: "Touchez une zone du tableau pour la recolorer : la lumière et les touches du peintre restent visibles.",
+  gomme: "Efface votre couleur et révèle le tableau d'origine.",
+};
+const hintFor = (tool) => (mode === 'painting' && PAINTING_HINTS[tool]) || BRUSHES[tool]?.hint || TOOL_HINTS[tool];
+
+function setDims(w, h) {
+  if (w === W && h === H) return;
+  W = dims.W = w;
+  H = dims.H = h;
+  for (const id of ['paper', 'paint', 'stroke', 'lines']) {
+    $(id).width = w;
+    $(id).height = h;
+  }
+  history.resize();
+  stage.style.setProperty('--ar', String(w / h));
+  updateCursorSize();
+}
+
+function loadImage(src) {
+  if (!images.has(src)) {
+    const img = new Image();
+    img.src = src;
+    images.set(src, img.decode().then(() => img));
+  }
+  return images.get(src);
+}
 
 /* ------------------------------------------------------------------ */
 /* État                                                                 */
@@ -77,13 +116,32 @@ async function openTemplate(id, { first = false } = {}) {
   if (state.templateId && dirty) await flushSave();
   const t = templateById(id);
   state.templateId = t.id;
+  mode = t.kind === 'painting' ? 'painting' : 'lines';
+  document.body.dataset.mode = mode;
+  setDims(t.width || 1600, t.height || 1200);
 
   linesCtx.clearRect(0, 0, W, H);
-  t.draw(linesCtx);
-  lineData = linesCtx.getImageData(0, 0, W, H);
+  if (mode === 'painting') {
+    currentImage = await loadImage(t.image);
+    paperCtx.drawImage(currentImage, 0, 0, W, H);
+    if (!regionMaps.has(t.id)) regionMaps.set(t.id, buildRegionMap(t.regions, W, H));
+    regionMap = regionMaps.get(t.id);
+    drawRegionEdges(linesCtx, regionMap);
+    lineData = null;
+  } else {
+    paintPaper();
+    t.draw(linesCtx);
+    lineData = linesCtx.getImageData(0, 0, W, H);
+    regionMap = null;
+    currentImage = null;
+  }
+  // En mode tableau, la peinture se mêle à l'image en mode « couleur » :
+  // elle apporte la teinte, le tableau garde sa lumière et ses empâtements.
+  $('paint').style.mixBlendMode = mode === 'painting' ? 'color' : 'normal';
 
   paintCtx.clearRect(0, 0, W, H);
   history.reset();
+  setTool(state.tool);
 
   let saved = null;
   try { saved = await loadWork(t.id); } catch (e) { console.warn(e); }
@@ -99,7 +157,17 @@ async function openTemplate(id, { first = false } = {}) {
   $('wtTitle').textContent = t.title;
   $('wtArtist').textContent = `${t.artist} · ${t.date}`;
   document.title = `${t.title} · Vangogh`;
+  updateProgress();
   persistPrefs();
+}
+
+function updateProgress() {
+  const box = $('progress');
+  if (mode !== 'painting') { box.hidden = true; return; }
+  const { done, total } = countPainted(paintCtx, regionMap);
+  box.hidden = false;
+  $('progressText').textContent = `${done} / ${total}`;
+  $('progressBar').style.width = `${Math.round((done / total) * 100)}%`;
 }
 
 function fillCartel() {
@@ -107,7 +175,7 @@ function fillCartel() {
   $('cArtist').textContent = t.artist;
   $('cTitle').textContent = t.title;
   $('cMeta').innerHTML = '';
-  for (const s of [t.date, t.medium, t.place]) {
+  for (const s of [t.date, t.medium, t.place, t.credit].filter(Boolean)) {
     $('cMeta').append(s, document.createElement('br'));
   }
   $('cText').textContent = t.text;
@@ -134,6 +202,7 @@ function flushSave() {
       try {
         await saveWork(id, blob);
         setStatus(`Enregistré · ${formatTime(Date.now())}`);
+        if (id === state.templateId) updateProgress();
       } catch (e) {
         console.error(e);
         dirty = true;
@@ -207,7 +276,7 @@ function setTool(tool) {
   }
   const brush = BRUSHES[tool];
   if (brush) state.lastBrush = tool;
-  $('hint').textContent = brush ? brush.hint : TOOL_HINTS[tool];
+  $('hint').textContent = hintFor(tool);
   stage.dataset.cursor = brush ? 'ring' : 'cross';
   if (!brush) cursorEl.style.display = 'none';
   persistPrefs();
@@ -297,7 +366,7 @@ function startStroke(p) {
   strokeCtx.clearRect(0, 0, W, H);
   if (brush.layer === 'stroke') {
     strokeCanvas.style.opacity = state.opacity;
-    strokeCanvas.style.mixBlendMode = brush.blend || 'normal';
+    strokeCanvas.style.mixBlendMode = mode === 'painting' ? 'color' : brush.blend || 'normal';
   } else {
     strokeCanvas.style.opacity = 0;
   }
@@ -379,18 +448,52 @@ function endStroke() {
   scheduleSave();
 }
 
+function regionAt(p) {
+  if (!regionMap) return null;
+  const x = Math.floor(p.x), y = Math.floor(p.y);
+  if (x < 0 || y < 0 || x >= W || y >= H) return null;
+  const id = regionMap.label[y * W + x];
+  return id ? { id, region: templateById(state.templateId).regions[id - 1] } : null;
+}
+
 function doFill(p) {
   history.begin();
-  const box = floodFill(paintCtx, lineData, p.x, p.y, hexToRgb(state.color), state.opacity);
+  let box;
+  if (mode === 'painting') {
+    const hit = regionAt(p);
+    if (!hit) return;
+    box = fillRegion(paintCtx, regionMap, hit.id, hexToRgb(state.color), state.opacity);
+    const { name, note } = hit.region;
+    $('hint').textContent = note ? `${name} — ${note}` : name;
+  } else {
+    box = floodFill(paintCtx, lineData, p.x, p.y, hexToRgb(state.color), state.opacity);
+  }
   if (box) {
     history.commit(box);
     scheduleSave();
+    updateProgress();
   }
+}
+
+// Survol en mode tableau : le nom de la zone s'affiche sous la toile.
+let hoverId = 0;
+function hoverRegion(p) {
+  const hit = regionAt(p);
+  const id = hit?.id || 0;
+  if (id === hoverId) return;
+  hoverId = id;
+  $('hint').textContent = hit ? hit.region.name : hintFor(state.tool);
 }
 
 function pickColor(p) {
   const x = clamp(Math.floor(p.x), 0, W - 1), y = clamp(Math.floor(p.y), 0, H - 1);
   const [r, g, b, a] = paintCtx.getImageData(x, y, 1, 1).data;
+  if (mode === 'painting') {
+    // Couleur posée si elle existe, sinon celle du tableau.
+    const src = a > 10 ? [r, g, b] : paperCtx.getImageData(x, y, 1, 1).data;
+    setColor(rgbToHex(src[0], src[1], src[2]));
+    return setTool(state.lastBrush);
+  }
   if (a < 10) return setColor(PAPER);
   // Mélange avec le papier pour retrouver la couleur perçue.
   const [pr, pg, pb] = hexToRgb(PAPER);
@@ -424,6 +527,7 @@ stage.addEventListener('pointerdown', (e) => {
 
 stage.addEventListener('pointermove', (e) => {
   moveCursor(e);
+  if (mode === 'painting' && !stroke && e.pointerType !== 'touch') hoverRegion(toCanvas(e));
   if (e.pointerId !== activePointer || !stroke) return;
   const events = e.getCoalescedEvents?.() || [e];
   for (const ev of events.length ? events : [e]) addPoint(toCanvas(ev, stroke.last));
@@ -467,6 +571,12 @@ async function openGallery() {
     const title = document.createElement('span');
     title.className = 'card-title';
     title.textContent = t.title;
+    if (t.variant) {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = t.variant;
+      imgBox.append(tag);
+    }
     const artist = document.createElement('span');
     artist.className = 'card-artist';
     artist.textContent = `${t.artist} · ${t.date}`;
@@ -481,14 +591,33 @@ async function openGallery() {
   $('gallery').showModal();
 }
 
+// Dessine une source en « object-fit: cover » dans la vignette.
+function drawCover(ctx, src, sw, sh, c) {
+  const k = Math.max(c.width / sw, c.height / sh);
+  const w = c.width / k, h = c.height / k;
+  ctx.drawImage(src, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, c.width, c.height);
+}
+
 async function drawThumb(c, t, blob) {
   const ctx = c.getContext('2d');
-  ctx.drawImage($('paper'), 0, 0, c.width, c.height);
+  if (t.kind === 'painting') {
+    const img = await loadImage(t.image);
+    drawCover(ctx, img, t.width, t.height, c);
+    if (blob) {
+      try {
+        ctx.globalCompositeOperation = 'color';
+        drawCover(ctx, await createImageBitmap(blob), t.width, t.height, c);
+      } catch { /* vignette sans peinture */ }
+    }
+    return;
+  }
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, c.width, c.height);
   if (blob) {
     try { ctx.drawImage(await createImageBitmap(blob), 0, 0, c.width, c.height); } catch { /* vignette sans peinture */ }
   }
   const lines = document.createElement('canvas');
-  lines.width = W; lines.height = H;
+  lines.width = 1600; lines.height = 1200;
   t.draw(lines.getContext('2d'));
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(lines, 0, 0, c.width, c.height);
@@ -502,8 +631,9 @@ function exportImage() {
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
   ctx.drawImage($('paper'), 0, 0);
+  if (mode === 'painting') ctx.globalCompositeOperation = 'color';
   ctx.drawImage($('paint'), 0, 0);
-  if (state.showLines) {
+  if (mode === 'lines' && state.showLines) {
     ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(linesCanvas, 0, 0);
   }
@@ -533,6 +663,16 @@ $('exportBtn').addEventListener('click', exportImage);
 $('linesBtn').addEventListener('click', () => setLines(!state.showLines));
 $('workTitle').addEventListener('click', () => { fillCartel(); $('cartel').showModal(); });
 $('clearBtn').addEventListener('click', () => $('confirm').showModal());
+// Maintenir pour revoir le tableau d'origine.
+const compareBtn = $('compareBtn');
+const showOriginal = (on) => {
+  $('paint').style.visibility = on ? 'hidden' : '';
+  compareBtn.setAttribute('aria-pressed', String(on));
+};
+compareBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); showOriginal(true); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) compareBtn.addEventListener(ev, () => showOriginal(false));
+compareBtn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') showOriginal(true); });
+compareBtn.addEventListener('keyup', () => showOriginal(false));
 $('confirm').addEventListener('close', () => {
   if ($('confirm').returnValue !== 'ok') return;
   history.begin();
@@ -566,7 +706,6 @@ window.addEventListener('pagehide', () => flushSave());
 /* Démarrage                                                            */
 /* ------------------------------------------------------------------ */
 async function init() {
-  paintPaper();
   buildPaletteSelect();
   setPalette(state.paletteId);
   setColor(state.color);

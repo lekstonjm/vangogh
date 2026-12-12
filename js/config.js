@@ -1,6 +1,6 @@
-// Dimensions logiques de la toile (format 4:3), indépendantes de l'écran.
-export const W = 1600;
-export const H = 1200;
+// Dimensions logiques de la toile en cours, indépendantes de l'écran.
+// Elles changent selon l'œuvre (4:3 pour les dessins, format réel pour les tableaux).
+export const dims = { W: 1600, H: 1200 };
 
 // Couleur du papier : sert aussi de couleur « vide » pour la pipette.
 export const PAPER = '#f3ecdc';
