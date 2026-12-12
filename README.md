@@ -1,66 +1,44 @@
-# Vangogh · L'atelier
+# Vangogh — l'atelier des chefs-d'œuvre
 
-Un atelier de peinture en PWA pour adultes : on interprète des chefs-d'œuvre du domaine public avec la palette des maîtres et des outils de peinture expressifs.
+Une application web (PWA) pour peindre par numéros sur l'esquisse au crayon d'un vrai tableau.
 
-## L'expérience
+- Chaque zone numérotée correspond à une couleur du tableau.
+- Le joueur choisit une couleur, puis passe le pinceau : le tableau original apparaît sous la brosse.
+- Il peut aussi choisir une autre nuance. Le tableau apparaît alors teinté de cette couleur, en gardant sa lumière et ses coups de pinceau.
+- Les numéros et le « guide débutant » aident à débuter ; on peut les masquer pour peindre librement.
 
-- **Recolorer le vrai tableau** : *La Nuit étoilée* est proposée telle que Van Gogh l'a peinte. On touche une zone (la grande spirale, la lune, le cyprès…) pour lui donner une autre couleur. La peinture se mêle au tableau en mode « couleur » : la lumière et les empâtements d'origine restent visibles. Les pinceaux recolorent à main levée, la gomme rend au tableau sa couleur, et un bouton à maintenir permet de revoir l'original. Le panneau compte les zones peintes, et certaines zones citent les lettres de Van Gogh à son frère Théo.
-- **Galerie** : *La Nuit étoilée* au trait, *Tournesols*, *La Chambre à Arles* (Van Gogh), *Sous la vague au large de Kanagawa* (Hokusai), ainsi qu'une toile libre. Chaque œuvre est un dessin au trait original, tracé en code « d'après » le tableau.
-- **Cartel de musée** : il suffit de toucher le titre. On y trouve l'artiste, la date, la technique, le lieu de conservation, un court texte et un conseil d'atelier.
-- **Palettes de maîtres** : Van Gogh, Hokusai, Monet, Klimt et Vermeer, chacune accompagnée d'une note sur les pigments.
-- **Outils** :
-  - plume : le trait s'affine avec la vitesse ;
-  - gouache ;
-  - lavis : les couleurs se superposent par transparence ;
-  - empâtement : une touche à poils, qui suit le geste ;
-  - fusain ;
-  - pot de peinture : remplit les zones délimitées par les contours ;
-  - pipette ;
-  - gomme.
-- **Correction** : annuler et rétablir (60 gestes), gomme, et « Recommencer », qui peut lui aussi être annulé.
-- **Sauvegarde** : le travail en cours est enregistré automatiquement après chaque geste, un par œuvre, dans IndexedDB.
-- **Export** : la toile s'exporte en PNG, avec ou sans les contours.
-- **Hors ligne** et installable sur ordinateur, tablette et téléphone. Le stylet est sensible à la pression.
+Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur peut annuler, rétablir ou gommer pour corriger.
 
-Raccourcis clavier : `Ctrl+Z` annule, `Ctrl+Maj+Z` ou `Ctrl+Y` rétablit, `[` et `]` changent la taille. Une lettre par outil : `P` plume, `B` gouache, `L` lavis, `I` empâtement, `F` fusain, `G` pot, `K` pipette, `E` gomme.
+## Tableaux
 
-## Ajouter ou ajuster un tableau
+| Tableau | Source |
+| --- | --- |
+| Vincent van Gogh, *La Nuit étoilée* (1889) | Wikimedia Commons, `VanGogh-starry_night_ballance1.jpg`, domaine public |
 
-Un tableau se compose de deux éléments : une reproduction dans `images/` et une carte des zones dans `js/paintings/`. La carte est une liste de formes (polygones lissés, cercles, rectangles) dans les coordonnées de l'image. Chaque forme recouvre celles qui la précèdent. On la déclare ensuite dans `js/templates.js` avec `kind: 'painting'`.
+## Ajouter un tableau
 
-Reproduction de *La Nuit étoilée* : fichier [VanGogh-starry_night_ballance1.jpg](https://commons.wikimedia.org/wiki/File:VanGogh-starry_night_ballance1.jpg) de Wikimedia Commons, œuvre du domaine public. Elle a été recadrée sur la toile et réduite à 1600 × 1280 px.
+```sh
+pip install numpy scipy scikit-image pillow
+python3 tools/build_painting.py source.jpg mon-tableau --colors 12 --segments 1400
+```
 
-Le dossier `prototypes/chatgpt-nuit-etoilee/` conserve, pour mémoire, le prototype WebGL d'où vient l'idée de recolorer le tableau. Il ne fait pas partie de l'application.
+L'outil crée `paintings/mon-tableau/` avec les fichiers suivants :
+
+- `painting.jpg` : l'œuvre ;
+- `sketch.jpg` : l'esquisse au crayon ;
+- `zones.png` : la carte des zones, avec l'identifiant de zone codé R + 256·G ;
+- `data.json` : la palette numérotée et la position de chaque numéro.
+
+Il reste à ajouter le tableau dans `js/catalog.js` (cartel, noms des couleurs), puis ses fichiers dans `sw.js`, et à incrémenter `VERSION`.
 
 ## Lancer en local
 
-Aucune dépendance ni étape de compilation. Il suffit d'un serveur statique, car les modules ES et le service worker ne fonctionnent pas en `file://` :
-
 ```sh
 python3 -m http.server 8000
-# puis ouvrir http://localhost:8000
 ```
 
-Pour la mise en ligne, n'importe quel hébergement statique en HTTPS convient (GitHub Pages, Netlify…). Tous les chemins sont relatifs.
+Puis ouvrir http://localhost:8000.
 
-## Structure
+## Publication
 
-```
-index.html            interface
-css/style.css         styles (thème « salle de musée »)
-js/app.js             état, gestes, galerie, export
-js/brushes.js         les outils de peinture
-js/fill.js            pot de peinture (remplissage par balayage)
-js/history.js         annuler / rétablir (zones modifiées uniquement)
-js/storage.js         sauvegarde IndexedDB et préférences
-js/templates.js       œuvres : dessins au trait, tableaux et cartels
-js/regions.js         carte des zones d'un tableau, remplissage, progression
-js/paintings/         cartes des zones de chaque tableau
-images/               reproductions des tableaux
-js/palettes.js        palettes de maîtres
-sw.js                 service worker (cache hors ligne)
-manifest.webmanifest  manifeste PWA
-icons/                icônes
-```
-
-À chaque mise en ligne, changer `VERSION` dans `sw.js` pour que les appareils récupèrent la nouvelle version.
+À chaque push sur `main`, GitHub Actions publie le site sur GitHub Pages (`.github/workflows/pages.yml`).
