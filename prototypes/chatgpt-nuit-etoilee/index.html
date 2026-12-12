@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#101a2b" />
+    <meta name="description" content="Un atelier de coloriage inspiré de La Nuit étoilée." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <title>Atelier — La Nuit étoilée</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Atelier La Nuit étoilée">
+          <span class="brand-mark">✦</span>
+          <span><strong>ATELIER</strong><small>LA NUIT ÉTOILÉE</small></span>
+        </a>
+        <div class="top-actions">
+          <span class="save-status" id="saveStatus">Prêt à peindre</span>
+          <button class="icon-button" id="installButton" hidden title="Installer l'application">⇩</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="intro">
+          <div>
+            <p class="eyebrow">EXPÉRIENCE DE COLORIAGE</p>
+            <h1>Une nuit à réinventer<span>.</span></h1>
+            <p class="subtitle">Choisissez une zone du tableau, puis donnez-lui votre couleur. Les coups de pinceau restent visibles.</p>
+          </div>
+          <div class="progress-card">
+            <span class="progress-label">VOTRE TOILE</span>
+            <strong id="progressValue">0%</strong>
+            <div class="progress-track"><div id="progressBar"></div></div>
+          </div>
+        </section>
+
+        <section class="studio">
+          <div class="canvas-wrap" id="canvasWrap">
+            <div class="canvas-topline">
+              <span><i class="live-dot"></i> TOILE EN COURS</span>
+              <span id="selectionLabel">Touchez une zone pour commencer</span>
+            </div>
+            <canvas id="paintingCanvas" aria-label="Tableau interactif à colorier"></canvas>
+            <div class="canvas-hint" id="canvasHint">1. Touchez une zone du ciel · 2. Choisissez une couleur</div>
+          </div>
+
+          <aside class="tools-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">PALETTE</p><h2>Vos couleurs</h2></div>
+              <span class="palette-count">8 teintes</span>
+            </div>
+            <div class="palette" id="palette"></div>
+            <div class="selected-color">
+              <span class="selected-swatch" id="selectedSwatch"></span>
+              <div><small>COULEUR ACTIVE</small><strong id="selectedColorName">Bleu nuit</strong></div>
+            </div>
+            <div class="divider"></div>
+            <div class="control-group">
+              <div class="control-title"><label for="tolerance">Sensibilité de sélection</label><strong id="toleranceValue">24</strong></div>
+              <input id="tolerance" type="range" min="8" max="70" value="24" />
+              <p class="help">Ajustez-la si la zone sélectionnée est trop petite ou trop grande.</p>
+            </div>
+            <div class="tool-buttons">
+              <button class="primary-button" id="paintButton" disabled>Peindre la zone <span>↗</span></button>
+              <div class="secondary-row">
+                <button class="secondary-button" id="undoButton" disabled>↶ Annuler</button>
+                <button class="secondary-button" id="redoButton" disabled>↷ Rétablir</button>
+              </div>
+              <button class="text-button" id="resetButton">Réinitialiser la toile</button>
+            </div>
+            <div class="tip-card"><span>✧</span><p><strong>Astuce d'atelier</strong><br/>Les variations de lumière et les traces du pinceau original sont préservées par le rendu.</p></div>
+          </aside>
+        </section>
+        <footer class="footer"><span>Prototype 0.1 · WebGL 2</span><span>Une expérience artistique à votre rythme</span></footer>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
