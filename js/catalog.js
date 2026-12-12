@@ -53,6 +53,49 @@ export const PAINTINGS = [
       ],
     },
   },
+  {
+    id: 'grande-jatte',
+    title: "Un dimanche après-midi à l'île de la Grande Jatte",
+    artist: 'Georges Seurat',
+    date: '1884-1886',
+    medium: 'Huile sur toile, 207,5 × 308,1 cm',
+    place: 'Art Institute of Chicago',
+    credit: 'Reproduction : Wikimedia Commons, domaine public',
+    text: "Pendant deux ans, Seurat revient sur l'île de la Grande Jatte, dans la Seine aux portes de Paris, et multiplie croquis et études peintes. Dans l'atelier, il compose ce dimanche immobile, presque solennel. Il pose la couleur en petites touches pures, juxtaposées : c'est l'œil du spectateur qui les mélange. Le tableau fait scandale à la dernière exposition impressionniste, en 1886, et lance le néo-impressionnisme. La bordure peinte, ajoutée plus tard, n'est pas reprise ici.",
+    tip: "Procédez par petites touches : de près, des points de couleur ; de loin, la lumière d'un après-midi d'été.",
+    colors: [
+      'Noir violacé', "Vert d'ombre", 'Bleu violet', 'Brun rosé', 'Vert sous-bois', 'Gris tourterelle', 'Orangé brique',
+      'Vert olive', 'Rose poudré', 'Mastic', 'Vert-jaune soleil', 'Paille', 'Bleu de Seine', 'Blanc crème',
+    ],
+    // Effets de lumière (coordonnées dans l'image de 1600 × 1064).
+    effects: {
+      // La lumière vibre sur toute la toile, sauf dans les ombres les plus sombres.
+      sky: [[0, 0], [1600, 0], [1600, 1064], [0, 1064]],
+      skyExclude: [0, 1],
+      shimmer: { speed: 0.7 },
+      // Les vaguelettes de la Seine.
+      bands: [
+        { points: [[0, 250], [450, 245], [880, 235]], width: 28, wavelength: 38, speed: 1.6 },
+        { points: [[0, 330], [250, 328], [480, 318]], width: 36, wavelength: 42, speed: 1.4 },
+        { points: [[0, 430], [160, 425], [300, 405]], width: 40, wavelength: 46, speed: 1.5 },
+        { points: [[0, 540], [90, 535], [170, 515]], width: 36, wavelength: 46, speed: 1.3 },
+      ],
+      lights: [
+        { kind: 'glint', x: 132, y: 228, r: 16 },
+        { kind: 'glint', x: 470, y: 218, r: 12 },
+        { kind: 'glint', x: 205, y: 268, r: 12 },
+        { kind: 'glint', x: 330, y: 255, r: 11 },
+        { kind: 'glint', x: 640, y: 240, r: 11 },
+        { kind: 'glint', x: 790, y: 236, r: 10 },
+        { kind: 'glint', x: 60, y: 365, r: 14 },
+        { kind: 'glint', x: 240, y: 345, r: 12 },
+        { kind: 'glint', x: 150, y: 455, r: 14 },
+        { kind: 'glint', x: 45, y: 560, r: 14 },
+        { kind: 'glint', x: 30, y: 300, r: 12 },
+        { kind: 'glint', x: 110, y: 610, r: 12 },
+      ],
+    },
+  },
 ];
 
 export const paintingById = (id) => PAINTINGS.find((p) => p.id === id) || PAINTINGS[0];

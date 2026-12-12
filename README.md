@@ -16,6 +16,7 @@ Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur
 | Tableau | Source |
 | --- | --- |
 | Vincent van Gogh, *La Nuit étoilée* (1889) | Wikimedia Commons, `VanGogh-starry_night_ballance1.jpg`, domaine public |
+| Georges Seurat, *Un dimanche après-midi à l'île de la Grande Jatte* (1884-1886) | Wikimedia Commons, `A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg`, domaine public (recadré sans la bordure peinte) |
 
 ## Ajouter un tableau
 
@@ -23,6 +24,8 @@ Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur
 pip install numpy scipy scikit-image pillow
 python3 tools/build_painting.py source.jpg mon-tableau --colors 12 --segments 1400
 ```
+
+Pour une peinture par points (Seurat), adoucir l'image avant l'esquisse : `--presmooth 1.6 --pencil 1.0 --shade 0.25` (réglages utilisés pour la Grande Jatte, avec `--colors 14 --segments 2200 --min-zone 0.0005`).
 
 L'outil crée `paintings/mon-tableau/` avec les fichiers suivants :
 

@@ -82,6 +82,9 @@ def main():
     ap.add_argument('--segments', type=int, default=1400)
     ap.add_argument('--min-zone', type=float, default=0.0006, help='surface minimale, en fraction de la toile')
     ap.add_argument('--out', default='paintings')
+    ap.add_argument('--presmooth', type=float, default=0, help="adoucit l'image avant l'esquisse (utile pour la peinture par points)")
+    ap.add_argument('--pencil', type=float, default=0.62, help='force du trait de crayon')
+    ap.add_argument('--shade', type=float, default=0, help='ombrage léger des volumes (0 à 1)')
     a = ap.parse_args()
 
     out = os.path.join(a.out, a.id)
@@ -168,10 +171,14 @@ def main():
     Image.fromarray(enc).save(os.path.join(out, 'zones.png'), optimize=True)
 
     # 8. Esquisse au crayon : « dodge » de l'image en niveaux de gris par son négatif flouté
-    gray = np.asarray(img.convert('L')).astype(np.float32)
+    gray0 = np.asarray(img.convert('L')).astype(np.float32)
+    gray = ndi.gaussian_filter(gray0, a.presmooth) if a.presmooth else gray0
     inv_blur = ndi.gaussian_filter(255 - gray, 6)
     dodge = np.clip(gray * 255 / np.maximum(1, 255 - inv_blur), 0, 255)
-    sketch = 255 - (255 - dodge) * 0.62  # trait de graphite, ni trop noir ni trop pâle
+    sketch = 255 - (255 - dodge) * a.pencil  # trait de graphite, ni trop noir ni trop pâle
+    if a.shade:
+        tone = ndi.gaussian_filter(gray0, 4) / 255
+        sketch = sketch * (1 - a.shade * (1 - tone))
     paper = np.array([243, 236, 220], np.float32)
     grain = rng.normal(0, 3, (H, W, 1)).astype(np.float32)
     out_rgb = np.clip(paper * (sketch[..., None] / 255) + grain, 0, 255).astype(np.uint8)

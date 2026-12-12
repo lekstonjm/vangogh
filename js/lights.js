@@ -46,6 +46,7 @@ function sprite(size, stops) {
 const STAR = sprite(128, [[0, 'rgba(255,252,225,1)'], [0.18, 'rgba(255,240,170,0.85)'], [0.5, 'rgba(250,225,140,0.28)'], [1, 'rgba(240,210,120,0)']]);
 const HALO = sprite(256, [[0, 'rgba(255,240,170,0.9)'], [0.45, 'rgba(250,230,150,0.45)'], [0.75, 'rgba(215,235,190,0.15)'], [1, 'rgba(200,230,200,0)']]);
 const RING = sprite(256, [[0, 'rgba(255,240,180,0)'], [0.78, 'rgba(255,240,180,0)'], [0.88, 'rgba(255,240,180,0.55)'], [1, 'rgba(255,240,180,0)']]);
+const GLINT = sprite(64, [[0, 'rgba(255,255,250,1)'], [0.25, 'rgba(250,250,240,0.6)'], [1, 'rgba(240,245,255,0)']]);
 const WINDOW = sprite(64, [[0, 'rgba(255,215,120,1)'], [0.35, 'rgba(255,180,80,0.5)'], [1, 'rgba(255,160,60,0)']]);
 
 export class Lights {
@@ -255,6 +256,12 @@ export class Lights {
           c.globalAlpha = A(0.5 * Math.sin(Math.PI * u));
           c.drawImage(RING, x - RR, y - RR, 2 * RR, 2 * RR);
         }
+      } else if (l.kind === 'glint') {
+        // Un reflet sur l'eau : bref éclat, puis plus rien.
+        const f = Math.max(0, Math.sin(t * (1.7 + (i % 4) * 0.35) + ph)) ** 6;
+        c.globalAlpha = A(0.9 * f);
+        const R = r * (0.7 + 0.6 * f);
+        c.drawImage(GLINT, x - R, y - R, 2 * R, 2 * R);
       } else if (l.kind === 'window') {
         const f = 0.5 + 0.3 * Math.sin(t * 3.1 + ph) + 0.2 * Math.sin(t * 7.3 + ph * 2);
         c.globalAlpha = A(0.35 + 0.5 * f);
