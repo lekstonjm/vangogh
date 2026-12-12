@@ -84,6 +84,7 @@ def main():
     ap.add_argument('--out', default='paintings')
     ap.add_argument('--presmooth', type=float, default=0, help="adoucit l'image avant l'esquisse (utile pour la peinture par points)")
     ap.add_argument('--pencil', type=float, default=0.62, help='force du trait de crayon')
+    ap.add_argument('--merge-de', type=float, default=0, help='fusionne les couleurs plus proches que cet écart (Lab), ex. 12')
     ap.add_argument('--shade', type=float, default=0, help='ombrage léger des volumes (0 à 1)')
     a = ap.parse_args()
 
@@ -112,6 +113,28 @@ def main():
     centroids, _ = kmeans2(means[weights], a.colors, minit='++', seed=rng)
     d = ((means[:, None, :] - centroids[None]) ** 2).sum(2)
     sp_cluster = d.argmin(1)
+    # Fusion des couleurs trop proches à l'œil (ex. plusieurs noirs dans un clair-obscur)
+    if a.merge_de:
+        cents = [c for c in centroids]
+        mass = [counts[sp_cluster == k].sum() for k in range(len(cents))]
+        while len(cents) > 2:
+            best = None
+            for i in range(len(cents)):
+                for j in range(i + 1, len(cents)):
+                    de = np.linalg.norm(cents[i] - cents[j])
+                    if best is None or de < best[0]:
+                        best = (de, i, j)
+            if best[0] >= a.merge_de:
+                break
+            _, i, j = best
+            tot = max(1e-9, mass[i] + mass[j])
+            cents[i] = (cents[i] * mass[i] + cents[j] * mass[j]) / tot
+            mass[i] = tot
+            del cents[j], mass[j]
+        centroids = np.array(cents)
+        d = ((means[:, None, :] - centroids[None]) ** 2).sum(2)
+        sp_cluster = d.argmin(1)
+    n_colors = len(centroids)
     cluster_small = sp_cluster[sp]
 
     # 3. Retour à pleine résolution, frontières lissées
@@ -133,12 +156,12 @@ def main():
         if sl is None:
             continue
         zc = cluster[sl][zone[sl] == z]
-        zone_cluster[z] = np.bincount(zc, minlength=a.colors).argmax()
+        zone_cluster[z] = np.bincount(zc, minlength=n_colors).argmax()
 
     # 5. Palette finale : couleur moyenne du tableau sur les zones de chaque numéro
     final_cluster = zone_cluster[zone]
     pal = []
-    for k in range(a.colors):
+    for k in range(n_colors):
         m = final_cluster == k
         if not m.any():
             continue

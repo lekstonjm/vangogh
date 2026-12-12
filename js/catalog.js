@@ -96,6 +96,29 @@ export const PAINTINGS = [
       ],
     },
   },
+  {
+    id: 'nouveau-ne',
+    title: 'Le Nouveau-né',
+    artist: 'Georges de La Tour',
+    date: 'vers 1645-1648',
+    medium: 'Huile sur toile, 76 × 91 cm',
+    place: 'Musée des Beaux-Arts de Rennes',
+    credit: 'Reproduction : Wikimedia Commons (Web Gallery of Art), domaine public',
+    text: "Une jeune mère contemple son enfant emmailloté ; une femme plus âgée, la main levée, protège la flamme d'une bougie que l'on ne voit pas. Toute la lumière vient de cette source cachée. Peintre lorrain, La Tour simplifie les formes jusqu'à la géométrie et fait d'une scène quotidienne un moment de recueillement, peut-être une Nativité sans auréole. Tombé dans l'oubli, il n'a été redécouvert qu'au début du XXᵉ siècle.",
+    tip: "Partez de la lumière : le lange, les visages, là où la bougie éclaire. Laissez ensuite la nuit gagner les bords.",
+    colors: [
+      'Ombre profonde', "Terre d'ombre", 'Brun garance', 'Sang-de-bœuf', 'Rouge de Venise',
+      'Vermillon', 'Gris rosé', 'Ocre de chandelle', 'Chair dorée', 'Blanc de lange',
+    ],
+    // Effets de lumière (coordonnées dans l'image de 1600 × 1313) : la bougie cachée par la main.
+    effects: {
+      sky: [[0, 0], [1600, 0], [1600, 1313], [0, 1313]],
+      skyExclude: [],
+      shimmer: false,
+      flames: [{ x: 695, y: 835, r: 420 }],
+      lights: [{ kind: 'candle', x: 695, y: 835, r: 520 }],
+    },
+  },
 ];
 
 export const paintingById = (id) => PAINTINGS.find((p) => p.id === id) || PAINTINGS[0];

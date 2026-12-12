@@ -47,6 +47,7 @@ const STAR = sprite(128, [[0, 'rgba(255,252,225,1)'], [0.18, 'rgba(255,240,170,0
 const HALO = sprite(256, [[0, 'rgba(255,240,170,0.9)'], [0.45, 'rgba(250,230,150,0.45)'], [0.75, 'rgba(215,235,190,0.15)'], [1, 'rgba(200,230,200,0)']]);
 const RING = sprite(256, [[0, 'rgba(255,240,180,0)'], [0.78, 'rgba(255,240,180,0)'], [0.88, 'rgba(255,240,180,0.55)'], [1, 'rgba(255,240,180,0)']]);
 const GLINT = sprite(64, [[0, 'rgba(255,255,250,1)'], [0.25, 'rgba(250,250,240,0.6)'], [1, 'rgba(240,245,255,0)']]);
+const CANDLE = sprite(256, [[0, 'rgba(255,225,160,1)'], [0.12, 'rgba(255,190,110,0.75)'], [0.4, 'rgba(240,130,60,0.25)'], [1, 'rgba(200,90,40,0)']]);
 const WINDOW = sprite(64, [[0, 'rgba(255,215,120,1)'], [0.35, 'rgba(255,180,80,0.5)'], [1, 'rgba(255,160,60,0)']]);
 
 export class Lights {
@@ -123,7 +124,16 @@ export class Lights {
       this.terms.push({ omega, s, co });
     };
     // Un frémissement qui court le long des touches (suit la luminance).
-    term(fx.shimmer?.speed ?? 1.1, (x, y, i) => [sky[i] * 0.5, L[i] * 16 + x * 0.012 + y * 0.004]);
+    if (fx.shimmer !== false) term(fx.shimmer?.speed ?? 1.1, (x, y, i) => [sky[i] * 0.5, L[i] * 16 + x * 0.012 + y * 0.004]);
+    // Une flamme : toute la lumière qu'elle donne palpite avec elle, plus fort près de la source.
+    for (const fl of fx.flames || []) {
+      for (const [omega, amp] of [[2.3, 0.55], [5.1, 0.4], [8.7, 0.25]]) {
+        term(omega, (x, y, i) => {
+          const d = Math.hypot(x - fl.x, y - fl.y) / fl.r;
+          return [sky[i] * amp * (fl.strength ?? 1) / (1 + d * d), Math.PI / 2 + d * 0.6];
+        });
+      }
+    }
     // Des bandes de lumière qui tournent en spirale dans chaque tourbillon.
     for (const sw of fx.swirls || []) {
       term(sw.speed ?? 0.9, (x, y, i) => {
@@ -256,6 +266,15 @@ export class Lights {
           c.globalAlpha = A(0.5 * Math.sin(Math.PI * u));
           c.drawImage(RING, x - RR, y - RR, 2 * RR, 2 * RR);
         }
+      } else if (l.kind === 'candle') {
+        // Une bougie : un vacillement irrégulier, jamais tout à fait le même.
+        const f = 0.62 + 0.18 * Math.sin(t * 6.1 + ph) + 0.12 * Math.sin(t * 13.7 + ph * 2) + 0.08 * Math.sin(t * 23.3);
+        c.globalAlpha = A(0.55 * f);
+        const R = r * (0.92 + 0.12 * f);
+        c.drawImage(CANDLE, x - R, y - R, 2 * R, 2 * R);
+        c.globalAlpha = A(0.7 * f);
+        const r2 = r * 0.22 * (0.9 + 0.2 * f);
+        c.drawImage(CANDLE, x - r2, y - r2 * 1.3, 2 * r2, 2.6 * r2);
       } else if (l.kind === 'glint') {
         // Un reflet sur l'eau : bref éclat, puis plus rien.
         const f = Math.max(0, Math.sin(t * (1.7 + (i % 4) * 0.35) + ph)) ** 6;
