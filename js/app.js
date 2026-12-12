@@ -60,7 +60,7 @@ const state = {
   numbers: prefs.numbers !== false,
   lights: prefs.lights ?? !reducedMotion,
   original: false,
-  gain: prefs.gain || 1,
+  gain: prefs.gain ?? 0.6,
   forceLights: false, // debug
   complete: false,    // toutes les zones peintes : les lumières s'allument
 };

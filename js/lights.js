@@ -132,6 +132,28 @@ export class Lights {
         return [w, (sw.arms ?? 2) * Math.atan2(dy, dx) * (sw.dir ?? 1) - 7 * d];
       });
     }
+    // De petites vagues qui courent le long d'une bande (ex. : la bande claire au-dessus du village).
+    for (const band of fx.bands || []) {
+      const pts = band.points;
+      const cum = [0];
+      for (let j = 1; j < pts.length; j++) cum.push(cum[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+      const k = (2 * Math.PI) / (band.wavelength ?? 60);
+      term(band.speed ?? 2, (x, y, i) => {
+        // Point le plus proche sur la ligne : abscisse le long de la bande, distance à la ligne.
+        let best = Infinity, sAt = 0, side = 0;
+        for (let j = 1; j < pts.length; j++) {
+          const [ax, ay] = pts[j - 1], [bx, by] = pts[j];
+          const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+          const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2));
+          const px = ax + u * dx, py = ay + u * dy;
+          const d = Math.hypot(x - px, y - py);
+          if (d < best) { best = d; sAt = cum[j - 1] + u * Math.sqrt(len2); side = (x - ax) * dy - (y - ay) * dx < 0 ? -d : d; }
+        }
+        const w = Math.exp(-((best / band.width) ** 2) * 2) * (band.strength ?? 1);
+        // Crêtes légèrement obliques et ondulées, comme une houle.
+        return [w * (0.4 + 0.6 * sky[i]), k * sAt + side * 0.05 + Math.sin(sAt * 0.013) * 1.5];
+      });
+    }
     this.updateMask();
     this.sync();
   }

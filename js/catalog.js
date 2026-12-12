@@ -26,6 +26,12 @@ export const PAINTINGS = [
         { x: 727, y: 440, r: 290, speed: 0.8 },
         { x: 1107, y: 587, r: 170, speed: 1.1 },
       ],
+      bands: [
+        {
+          points: [[0, 755], [250, 770], [450, 775], [800, 750], [1050, 715], [1250, 660], [1420, 585], [1600, 505]],
+          width: 60, wavelength: 55, speed: 2.2, strength: 1.1,
+        },
+      ],
       lights: [
         { kind: 'moon', x: 1440, y: 222, r: 170 },
         { kind: 'star', x: 150, y: 56, r: 62 },
