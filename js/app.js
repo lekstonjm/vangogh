@@ -2,9 +2,10 @@ import { dims, clamp, rng } from './config.js';
 import { PAINTINGS, paintingById } from './catalog.js';
 import { BRUSHES } from './brushes.js';
 import { History } from './history.js';
-import { loadPainting, colorMask, zoneMask, edgesCanvas, drawNumbers, coverage } from './zones.js';
+import { loadPainting, colorMask, edgesCanvas, drawNumbers, coverage } from './zones.js';
 import { saveWork, loadWork, listWorks, loadPrefs, savePrefs, requestPersistence } from './storage.js';
 import { Zoom } from './zoom.js';
+import { Lights } from './lights.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,8 +14,10 @@ const $ = (id) => document.getElementById(id);
 /*   base    : esquisse au crayon, contours et numéros                  */
 /*   guide   : zones du numéro choisi, légèrement teintées              */
 /*   paint   : ce que le joueur a révélé du tableau                     */
+/*   tone, glow : les lumières vivantes, sur les parties révélées       */
 /*   preview : le geste en cours                                        */
 /* ------------------------------------------------------------------ */
+const frame = $('frame');
 const stage = $('stage');
 const baseCtx = $('base').getContext('2d');
 const guideCtx = $('guide').getContext('2d');
@@ -31,7 +34,9 @@ const revealCtx = revealCanvas.getContext('2d');
 let maskCanvas = null; // zones du numéro choisi
 
 const history = new History(paintCtx);
-const zoom = new Zoom($('frame'), stage);
+const zoom = new Zoom(frame, stage);
+const lights = new Lights($('tone'), $('glow'));
+lights.paint = $('paint');
 
 let pt = null; // le tableau chargé (zones, palette, images)
 let edges = null;
@@ -41,24 +46,59 @@ const loaded = new Map();
 /* État                                                                 */
 /* ------------------------------------------------------------------ */
 const prefs = loadPrefs();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = {
   paintingId: prefs.paintingId || null,
-  tool: BRUSHES[prefs.tool] || prefs.tool === 'pot' ? prefs.tool : 'pinceau',
+  tool: BRUSHES[prefs.tool] ? prefs.tool : 'brosse',
   size: prefs.size || 30,
-  opacity: prefs.opacity || 1,
   colorIndex: 0, // numéro choisi (0 = n°1), ou null pour une nuance libre
   custom: prefs.custom || '#c84b31',
   guide: prefs.guide !== false,
   numbers: prefs.numbers !== false,
+  lights: prefs.lights ?? !reducedMotion,
+  original: false,
 };
 
 function persistPrefs() {
-  const { paintingId, tool, size, opacity, custom, guide, numbers } = state;
-  savePrefs({ paintingId, tool, size, opacity, custom, guide, numbers });
+  const { paintingId, tool, size, custom, guide, numbers, lights: l } = state;
+  savePrefs({ paintingId, tool, size, custom, guide, numbers, lights: l });
 }
 
 const W = () => dims.W;
 const H = () => dims.H;
+
+/* ------------------------------------------------------------------ */
+/* Messages furtifs                                                     */
+/* ------------------------------------------------------------------ */
+let toastTimer = null;
+function toast(text, ms = 2600) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+const hideToast = () => { clearTimeout(toastTimer); $('toast').classList.remove('show'); };
+
+/* ------------------------------------------------------------------ */
+/* Le menu                                                              */
+/* ------------------------------------------------------------------ */
+const drawer = $('drawer');
+function openMenu() {
+  if (state.original) showOriginal(false);
+  updateProgress();
+  drawer.inert = false;
+  drawer.classList.add('open');
+  $('scrim').hidden = false;
+  $('menuBtn').setAttribute('aria-expanded', 'true');
+}
+function closeMenu() {
+  drawer.classList.remove('open');
+  drawer.inert = true;
+  $('scrim').hidden = true;
+  $('menuBtn').setAttribute('aria-expanded', 'false');
+}
+const menuOpen = () => drawer.classList.contains('open');
 
 /* ------------------------------------------------------------------ */
 /* Ouverture d'un tableau                                               */
@@ -103,8 +143,10 @@ async function openPainting(id) {
   document.title = `${p.title} · Vangogh`;
   buildSwatches();
   updateProgress();
-  selectColor(0);
+  selectColor(firstUnfinished());
   updateCursorSize();
+  lights.setup(pt, p.effects);
+  lights.setOn(state.lights);
   $('loading').hidden = true;
   persistPrefs();
 }
@@ -131,19 +173,28 @@ function buildSwatches() {
     b.setAttribute('role', 'option');
     b.setAttribute('aria-label', `${k + 1}, ${c.name}`);
     b.innerHTML = `<span class="num">${k + 1}</span>`;
-    b.addEventListener('click', () => selectColor(k));
+    b.addEventListener('click', () => { selectColor(k, true); closeMenu(); });
     box.append(b);
   });
 }
 
 const currentHex = () => (state.colorIndex === null ? state.custom : pt.palette[state.colorIndex].hex);
 
-function selectColor(k) {
+function firstUnfinished() {
+  const left = lastCoverage?.left || [];
+  const k = left.findIndex((n) => n > 0);
+  return k < 0 ? 0 : k;
+}
+
+function selectColor(k, announce = false) {
   state.colorIndex = k;
   const hex = currentHex();
   for (const s of $('swatches').children) s.setAttribute('aria-selected', String(+s.dataset.k === k));
   $('colorChip').style.background = hex;
   $('colorInput').value = state.custom;
+  const dot = $('burgerColor');
+  dot.style.setProperty('--c', hex);
+  dot.textContent = k === null ? '' : String(k + 1);
   if (k === null) {
     $('colorName').textContent = 'Votre nuance';
     $('colorInfo').textContent = 'Le tableau, dans votre couleur';
@@ -154,12 +205,15 @@ function selectColor(k) {
   maskCanvas = k === null ? null : colorMask(pt, k);
   buildReveal(hex);
   drawGuide();
-  $('hint').textContent = k === null
-    ? 'Nuance libre : le pinceau révèle le tableau dans votre couleur, partout.'
-    : `Peignez les zones n°${k + 1} : le tableau y apparaît dans ses vraies couleurs. Ailleurs, il prend la teinte « ${pt.palette[k].name} ».`;
+  if (state.tool !== 'brosse') setTool('brosse');
+  if (announce) {
+    toast(k === null
+      ? 'Votre nuance : le tableau apparaît dans votre couleur.'
+      : `${k + 1} · ${pt.palette[k].name}${state.guide ? ' — ses zones sont éclairées' : ''}`);
+  }
 }
 
-// Le tableau tel que le pinceau va le révéler :
+// Le tableau tel que la brosse va le révéler :
 // fidèle dans les zones du numéro choisi, teinté de la nuance ailleurs.
 function buildReveal(hex) {
   const w = W(), h = H();
@@ -201,18 +255,27 @@ function updateColorInfo() {
 }
 
 function updateProgress() {
+  if (!pt) return;
+  const before = lastCoverage;
   lastCoverage = coverage(paintCtx, pt);
   const { done, total, left } = lastCoverage;
-  $('progressText').textContent = `${done} / ${total}`;
+  $('progressText').textContent = `${done} / ${total} zones`;
   $('progressBar').style.width = `${(done / total) * 100}%`;
   for (const s of $('swatches').children) s.classList.toggle('done', left[+s.dataset.k] === 0);
   updateColorInfo();
+  const k = state.colorIndex;
+  if (before && k !== null && before.left[k] > 0 && left[k] === 0) {
+    toast(`Toutes les zones n°${k + 1} sont peintes !`);
+  }
+  if (before && before.done < total && done === total) {
+    toast('Le tableau est entièrement révélé. Bravo !', 5000);
+  }
 }
 
 let progressTimer = null;
 function scheduleProgress() {
   clearTimeout(progressTimer);
-  progressTimer = setTimeout(updateProgress, 250);
+  progressTimer = setTimeout(updateProgress, 300);
 }
 
 /* ------------------------------------------------------------------ */
@@ -224,6 +287,7 @@ function changed() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushSave, 800);
   scheduleProgress();
+  lights.updateMask();
 }
 
 function flushSave() {
@@ -254,45 +318,41 @@ function formatTime(t) {
 /* ------------------------------------------------------------------ */
 /* Outils et réglages                                                   */
 /* ------------------------------------------------------------------ */
-const TOOL_HINTS = { pot: "Touchez une zone pour la remplir d'un coup." };
-
 function setTool(tool) {
   state.tool = tool;
-  for (const b of document.querySelectorAll('.tool')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
-  $('hint').textContent = BRUSHES[tool]?.hint || TOOL_HINTS[tool];
-  stage.dataset.cursor = BRUSHES[tool] ? 'ring' : 'cross';
-  if (!BRUSHES[tool]) cursorEl.style.display = 'none';
+  for (const b of document.querySelectorAll('.seg')) b.setAttribute('aria-checked', String(b.dataset.tool === tool));
+  $('burgerTool').hidden = tool !== 'gomme';
   persistPrefs();
 }
 
 function setSize(v) {
-  state.size = clamp(Math.round(v), 2, 160);
+  state.size = clamp(Math.round(v), 4, 160);
   $('sizeInput').value = state.size;
   $('sizeOut').textContent = state.size;
   updateCursorSize();
   persistPrefs();
 }
 
-function setOpacity(v) {
-  state.opacity = clamp(v, 0.05, 1);
-  $('opacityInput').value = Math.round(state.opacity * 100);
-  $('opacityOut').textContent = `${Math.round(state.opacity * 100)} %`;
-  persistPrefs();
-}
-
-const setToggle = (btn, on) => btn.setAttribute('aria-pressed', String(on));
+const setSwitch = (btn, on) => btn.setAttribute('aria-checked', String(on));
 
 function setGuide(on) {
   state.guide = on;
-  setToggle($('guideBtn'), on);
+  setSwitch($('guideBtn'), on);
   if (pt) drawGuide();
   persistPrefs();
 }
 
 function setNumbers(on) {
   state.numbers = on;
-  setToggle($('numbersBtn'), on);
-  if (pt) drawBase();
+  setSwitch($('numbersBtn'), on);
+  if (pt && !state.original) drawBase();
+  persistPrefs();
+}
+
+function setLights(on) {
+  state.lights = on;
+  setSwitch($('lightsBtn'), on);
+  lights.setOn(on);
   persistPrefs();
 }
 
@@ -308,14 +368,28 @@ function updateHistoryButtons() {
 }
 history.onChange = updateHistoryButtons;
 
-function undo() { if (!stroke && history.undo()) changed(); }
-function redo() { if (!stroke && history.redo()) changed(); }
+function undo() { if (!stroke && history.undo()) { changed(); return true; } return false; }
+function redo() { if (!stroke && history.redo()) { changed(); return true; } return false; }
+
+// Voir le tableau original, tout entier et tout animé.
+function showOriginal(on) {
+  if (!pt) return;
+  state.original = on;
+  $('paint').style.visibility = on ? 'hidden' : '';
+  $('guide').style.visibility = on ? 'hidden' : '';
+  if (on) baseCtx.drawImage(pt.painting, 0, 0);
+  else drawBase();
+  lights.setFull(on);
+  if (on) toast("Le tableau original. Touchez la toile pour revenir à votre peinture.", 0);
+  else hideToast();
+}
 
 /* ------------------------------------------------------------------ */
 /* Le geste                                                             */
 /* ------------------------------------------------------------------ */
 let stroke = null;
 let renderQueued = false;
+const LONG_PRESS = 480;
 
 function toCanvas(e) {
   const r = stage.getBoundingClientRect();
@@ -325,14 +399,20 @@ function toCanvas(e) {
   return { x, y, pr };
 }
 
-function startStroke(p) {
+function startStroke(p, e) {
   const brush = BRUSHES[state.tool];
   history.begin();
   const s = { size: state.size, rand: rng((Math.random() * 1e9) | 0) };
   brush.init?.(s);
-  stroke = { brush, s, last: p, lastMid: p, box: { x0: p.x, y0: p.y, x1: p.x, y1: p.y } };
+  stroke = {
+    brush, s, last: p, lastMid: p, start: p,
+    box: { x0: p.x, y0: p.y, x1: p.x, y1: p.y },
+    sx: e.clientX, sy: e.clientY, still: true,
+  };
+  // Appui long sans bouger : on prend la couleur de la zone.
+  stroke.timer = setTimeout(() => { if (stroke?.still) pickColor(stroke.start); }, LONG_PRESS);
   strokeCtx.clearRect(0, 0, W(), H());
-  previewCanvas.style.opacity = brush.erase ? 0 : state.opacity;
+  previewCanvas.style.opacity = brush.erase ? 0 : 1;
   emit(p, p);
   queueRender();
 }
@@ -383,7 +463,6 @@ function render() {
     paintCtx.globalCompositeOperation = 'copy';
     paintCtx.drawImage(history.before, 0, 0);
     paintCtx.globalCompositeOperation = 'destination-out';
-    paintCtx.globalAlpha = state.opacity;
     paintCtx.drawImage(strokeCanvas, 0, 0);
     paintCtx.restore();
     return;
@@ -402,13 +481,11 @@ function render() {
 
 function endStroke() {
   if (!stroke) return;
+  clearTimeout(stroke.timer);
   emit(stroke.lastMid, stroke.last);
   render();
   if (!stroke.brush.erase) {
-    paintCtx.save();
-    paintCtx.globalAlpha = state.opacity;
     paintCtx.drawImage(previewCanvas, 0, 0);
-    paintCtx.restore();
     previewCtx.clearRect(0, 0, W(), H());
   }
   const { box } = stroke;
@@ -417,9 +494,10 @@ function endStroke() {
   changed();
 }
 
-// Geste interrompu (deuxième doigt posé pour zoomer) : on l'efface sans trace.
+// Geste interrompu (deuxième doigt, appui long) : on l'efface sans trace.
 function abortStroke() {
   if (!stroke) return;
+  clearTimeout(stroke.timer);
   paintCtx.save();
   paintCtx.globalCompositeOperation = 'copy';
   paintCtx.drawImage(history.before, 0, 0);
@@ -434,29 +512,18 @@ function zoneAt(p) {
   return pt.zone[y * W() + x];
 }
 
-function fillZone(p) {
+function pickColor(p) {
+  abortStroke();
+  paintPointer = null;
+  blocked = true; // on attend que le doigt se lève
   const z = zoneAt(p);
-  if (z < 0) return;
-  const k = pt.colorOf[z];
-  if (state.guide && state.colorIndex !== null && k !== state.colorIndex) {
-    $('hint').textContent = `Cette zone porte le n°${k + 1} (${pt.palette[k].name}). Choisissez cette couleur, ou désactivez le guide pour peindre librement.`;
-    return;
-  }
-  history.begin();
-  const m = zoneMask(pt, z);
-  const ctx = m.canvas.getContext('2d');
-  ctx.globalCompositeOperation = 'source-in';
-  ctx.drawImage(revealCanvas, m.x, m.y, m.w, m.h, 0, 0, m.w, m.h);
-  paintCtx.save();
-  paintCtx.globalAlpha = state.opacity;
-  paintCtx.drawImage(m.canvas, m.x, m.y);
-  paintCtx.restore();
-  history.commit({ x: m.x, y: m.y, w: m.w, h: m.h });
-  changed();
+  if (z < 0 || pt.colorOf[z] === undefined || pt.colorOf[z] < 0) return;
+  selectColor(pt.colorOf[z], true);
+  navigator.vibrate?.(12);
 }
 
 function moveCursor(e) {
-  if (!BRUSHES[state.tool] || e.pointerType === 'touch') {
+  if (e.pointerType === 'touch') {
     cursorEl.style.display = 'none';
     return;
   }
@@ -467,40 +534,65 @@ function moveCursor(e) {
   cursorEl.style.top = `${(e.clientY - r.top) * k}px`;
 }
 
-// Un seul doigt peint ; deux doigts zooment et déplacent la toile.
+// Un doigt peint ; deux doigts zooment et déplacent la toile.
+// Un toucher bref à deux doigts annule le dernier geste.
 const touches = new Map();
 let paintPointer = null;
-let blocked = false; // après un zoom, on attend que tous les doigts soient levés
+let blocked = false; // après un zoom ou un appui long, on attend que tous les doigts soient levés
+let twoTap = null;
 
-stage.addEventListener('pointerdown', (e) => {
-  if (zoom.panning) return;
+function pinchState() {
+  const [a, b] = [...touches.values()];
+  return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+}
+
+frame.addEventListener('pointerdown', (e) => {
+  if (zoom.panning || e.target.closest('.burger')) return;
+  lockLandscape();
+  if (state.original) {
+    showOriginal(false);
+    blocked = true;
+    if (e.pointerType === 'touch') touches.set(e.pointerId, e);
+    return;
+  }
   if (e.pointerType === 'touch') {
     touches.set(e.pointerId, e);
-    if (touches.size >= 2) {
+    if (touches.size === 2) {
+      const wasStill = !stroke || (stroke.still && performance.now() - stroke.t < 200);
       abortStroke();
       paintPointer = null;
       blocked = true;
       zoom.startPinch([...touches.values()]);
+      twoTap = wasStill ? { t: performance.now(), ...pinchState() } : null;
       return;
     }
+    if (touches.size > 2) { twoTap = null; return; }
   }
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (blocked || paintPointer !== null || !pt) return;
   e.preventDefault();
-  const p = toCanvas(e);
-  if (state.tool === 'pot') return fillZone(p);
   paintPointer = e.pointerId;
-  stage.setPointerCapture(e.pointerId);
-  startStroke(p);
+  frame.setPointerCapture(e.pointerId);
+  startStroke(toCanvas(e), e);
+  stroke.t = performance.now();
 });
 
-stage.addEventListener('pointermove', (e) => {
+frame.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
     touches.set(e.pointerId, e);
-    if (touches.size >= 2) { zoom.movePinch([...touches.values()]); return; }
+    if (touches.size >= 2) {
+      if (twoTap) {
+        const s = pinchState();
+        if (Math.abs(s.d - twoTap.d) > 12 || Math.hypot(s.x - twoTap.x, s.y - twoTap.y) > 12) twoTap = null;
+      }
+      if (touches.size === 2 && !twoTap) zoom.movePinch([...touches.values()]);
+      return;
+    }
   }
+  if (e.target.closest?.('.burger')) { cursorEl.style.display = 'none'; return; }
   moveCursor(e);
   if (e.pointerId !== paintPointer || !stroke) return;
+  if (stroke.still && Math.hypot(e.clientX - stroke.sx, e.clientY - stroke.sy) > 8) stroke.still = false;
   const events = e.getCoalescedEvents?.() || [];
   for (const ev of events.length ? events : [e]) addPoint(toCanvas(ev));
 });
@@ -508,19 +600,37 @@ stage.addEventListener('pointermove', (e) => {
 const release = (e) => {
   touches.delete(e.pointerId);
   if (touches.size < 2) zoom.endPinch();
-  if (touches.size === 0) blocked = false;
+  if (touches.size === 0) {
+    blocked = false;
+    if (twoTap && performance.now() - twoTap.t < 320 && e.type === 'pointerup') {
+      toast(undo() ? 'Dernier geste annulé' : 'Rien à annuler', 1400);
+    }
+    twoTap = null;
+  }
   if (e.pointerId !== paintPointer) return;
   paintPointer = null;
   endStroke();
 };
-stage.addEventListener('pointerup', release);
-stage.addEventListener('pointercancel', release);
-stage.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') cursorEl.style.display = 'none'; });
+frame.addEventListener('pointerup', release);
+frame.addEventListener('pointercancel', release);
+frame.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') cursorEl.style.display = 'none'; });
+
+/* ------------------------------------------------------------------ */
+/* Paysage                                                              */
+/* ------------------------------------------------------------------ */
+let lockTried = false;
+function lockLandscape() {
+  if (lockTried) return;
+  lockTried = true;
+  // N'aboutit qu'en application installée ou en plein écran ; sinon, l'écran « Tournez » s'en charge.
+  screen.orientation?.lock?.('landscape').catch(() => {});
+}
 
 /* ------------------------------------------------------------------ */
 /* Galerie et cartel                                                    */
 /* ------------------------------------------------------------------ */
 async function openGallery() {
+  closeMenu();
   if (dirty) await flushSave();
   let works = [];
   try { works = await listWorks(); } catch (e) { console.warn(e); }
@@ -565,6 +675,7 @@ async function openGallery() {
 }
 
 function openCartel() {
+  closeMenu();
   const p = paintingById(state.paintingId);
   $('cArtist').textContent = p.artist;
   $('cTitle').textContent = p.title;
@@ -579,6 +690,7 @@ function openCartel() {
 /* Export                                                               */
 /* ------------------------------------------------------------------ */
 function exportImage() {
+  closeMenu();
   const out = document.createElement('canvas');
   out.width = W(); out.height = H();
   const ctx = out.getContext('2d');
@@ -596,26 +708,31 @@ function exportImage() {
 /* ------------------------------------------------------------------ */
 /* Branchements                                                         */
 /* ------------------------------------------------------------------ */
-for (const b of document.querySelectorAll('.tool')) b.addEventListener('click', () => setTool(b.dataset.tool));
+$('menuBtn').addEventListener('click', () => (menuOpen() ? closeMenu() : openMenu()));
+$('closeMenu').addEventListener('click', closeMenu);
+$('scrim').addEventListener('pointerdown', (e) => { e.preventDefault(); closeMenu(); });
+for (const b of document.querySelectorAll('.seg')) {
+  b.addEventListener('click', () => { setTool(b.dataset.tool); closeMenu(); });
+}
 $('sizeInput').addEventListener('input', (e) => setSize(+e.target.value));
-$('opacityInput').addEventListener('input', (e) => setOpacity(+e.target.value / 100));
 $('colorInput').addEventListener('input', (e) => {
   state.custom = e.target.value;
   persistPrefs();
   selectColor(null);
 });
+$('colorInput').addEventListener('change', () => { selectColor(null, true); closeMenu(); });
 $('undoBtn').addEventListener('click', undo);
 $('redoBtn').addEventListener('click', redo);
-$('helpBtn').addEventListener('click', () => $('help').showModal());
+$('originalBtn').addEventListener('click', () => { closeMenu(); showOriginal(true); });
+$('fitBtn').addEventListener('click', () => { closeMenu(); zoom.fit(); });
+$('helpBtn').addEventListener('click', () => { closeMenu(); $('help').showModal(); });
 $('galleryBtn').addEventListener('click', openGallery);
 $('exportBtn').addEventListener('click', exportImage);
 $('workTitle').addEventListener('click', openCartel);
 $('guideBtn').addEventListener('click', () => setGuide(!state.guide));
 $('numbersBtn').addEventListener('click', () => setNumbers(!state.numbers));
-$('zoomIn').addEventListener('click', () => zoom.step(1.5));
-$('zoomOut').addEventListener('click', () => zoom.step(1 / 1.5));
-$('zoomFit').addEventListener('click', () => zoom.fit());
-$('clearBtn').addEventListener('click', () => $('confirm').showModal());
+$('lightsBtn').addEventListener('click', () => setLights(!state.lights));
+$('clearBtn').addEventListener('click', () => { closeMenu(); $('confirm').showModal(); });
 $('confirm').addEventListener('close', () => {
   if ($('confirm').returnValue !== 'ok') return;
   history.begin();
@@ -623,21 +740,6 @@ $('confirm').addEventListener('close', () => {
   history.commit({ x: 0, y: 0, w: W(), h: H() });
   changed();
 });
-
-// Maintenir pour revoir le tableau original.
-const compareBtn = $('compareBtn');
-function showOriginal(on) {
-  if (!pt) return;
-  setToggle(compareBtn, on);
-  $('paint').style.visibility = on ? 'hidden' : '';
-  $('guide').style.visibility = on ? 'hidden' : '';
-  if (on) baseCtx.drawImage(pt.painting, 0, 0);
-  else drawBase();
-}
-compareBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); showOriginal(true); });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) {
-  compareBtn.addEventListener(ev, () => { if (compareBtn.getAttribute('aria-pressed') === 'true') showOriginal(false); });
-}
 
 for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
@@ -650,11 +752,14 @@ window.addEventListener('keydown', (e) => {
   if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && key === 'y') { e.preventDefault(); redo(); return; }
   if (mod) return;
-  const tools = { b: 'pinceau', r: 'brosse', g: 'pot', e: 'gomme' };
-  if (tools[key]) setTool(tools[key]);
+  if (key === 'escape') { if (menuOpen()) closeMenu(); else if (state.original) showOriginal(false); }
+  else if (key === 'm') menuOpen() ? closeMenu() : openMenu();
+  else if (key === 'b') setTool('brosse');
+  else if (key === 'e') setTool('gomme');
+  else if (key === 'o') showOriginal(!state.original);
   else if (key === '[') setSize(state.size * 0.85);
   else if (key === ']') setSize(state.size * 1.18 + 1);
-  else if (/^[1-9]$/.test(key) && pt && +key <= pt.palette.length) selectColor(+key - 1);
+  else if (/^[1-9]$/.test(key) && pt && +key <= pt.palette.length) selectColor(+key - 1, true);
 });
 
 window.addEventListener('resize', () => { zoom.clamp(); updateCursorSize(); });
@@ -665,11 +770,12 @@ window.addEventListener('pagehide', () => flushSave());
 /* Démarrage                                                            */
 /* ------------------------------------------------------------------ */
 async function init() {
+  drawer.inert = true;
   setTool(state.tool);
   setSize(state.size);
-  setOpacity(state.opacity);
   setGuide(state.guide);
   setNumbers(state.numbers);
+  setSwitch($('lightsBtn'), state.lights);
   $('colorInput').value = state.custom;
   updateHistoryButtons();
   requestPersistence();

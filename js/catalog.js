@@ -18,6 +18,34 @@ export const PAINTINGS = [
       'Nuit de cyprès', 'Vert de cyprès', 'Bleu de Prusse', 'Outremer', 'Vert-de-gris', 'Bleu de cobalt',
       'Bleu ardoise', 'Bleu gris', 'Vert céladon', 'Jaune de chrome', 'Vert tilleul', 'Jaune citron',
     ],
+    // Effets de lumière (coordonnées dans l'image de 1600 × 1280).
+    effects: {
+      sky: [[0, 0], [1600, 0], [1600, 700], [1200, 800], [900, 860], [600, 880], [0, 880]],
+      skyExclude: [0, 1], // le cyprès, les collines sombres, le village
+      swirls: [
+        { x: 727, y: 440, r: 290, speed: 0.8 },
+        { x: 1107, y: 587, r: 170, speed: 1.1 },
+      ],
+      lights: [
+        { kind: 'moon', x: 1440, y: 222, r: 170 },
+        { kind: 'star', x: 150, y: 56, r: 62 },
+        { kind: 'star', x: 355, y: 43, r: 36 },
+        { kind: 'star', x: 538, y: 42, r: 44 },
+        { kind: 'star', x: 653, y: 83, r: 40 },
+        { kind: 'star', x: 973, y: 105, r: 62 },
+        { kind: 'star', x: 363, y: 224, r: 62 },
+        { kind: 'star', x: 1120, y: 292, r: 62 },
+        { kind: 'star', x: 510, y: 418, r: 50 },
+        { kind: 'star', x: 46, y: 584, r: 36 },
+        { kind: 'star', x: 190, y: 616, r: 50 },
+        { kind: 'star', x: 553, y: 677, r: 104 },
+        { kind: 'window', x: 772, y: 1099, r: 14 },
+        { kind: 'window', x: 1096, y: 1097, r: 14 },
+        { kind: 'window', x: 1177, y: 1054, r: 14 },
+        { kind: 'window', x: 968, y: 1184, r: 14 },
+        { kind: 'window', x: 1268, y: 1111, r: 14 },
+      ],
+    },
   },
 ];
 

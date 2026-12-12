@@ -1,5 +1,5 @@
-// Les pinceaux tracent un masque : là où le masque est posé, le tableau
-// apparaît (dans la nuance choisie). L'opacité du masque fait la touche.
+// Les outils tracent un masque : là où il est posé, le tableau apparaît
+// (dans la nuance choisie). Deux outils seulement : la brosse et la gomme.
 import { clamp } from './config.js';
 
 function segLine(ctx, a, b, w) {
@@ -25,31 +25,26 @@ function prep(ctx) {
 }
 
 export const BRUSHES = {
-  pinceau: {
-    label: 'Pinceau',
-    hint: 'Pinceau rond : révèle le tableau à touches pleines.',
-    seg(ctx, a, b, s) {
-      prep(ctx);
-      segLine(ctx, a, b, Math.max(1, s.size * b.pr));
-    },
-  },
+  // Un cœur plein qui couvre bien, des poils sur les bords qui laissent leur trace.
   brosse: {
     label: 'Brosse',
-    hint: 'Brosse : chaque poil laisse sa trace ; la touche suit votre geste.',
     init(s) {
-      const n = clamp(Math.round(s.size / 3), 6, 22);
+      const n = clamp(Math.round(s.size / 4), 5, 16);
       s.bristles = [];
       for (let i = 0; i < n; i++) {
         s.bristles.push({
           off: (i + 0.5) / n - 0.5 + (s.rand() - 0.5) * 0.05,
-          a: 0.35 + s.rand() * 0.65,
-          w: 0.7 + s.rand() * 0.9,
+          a: 0.3 + s.rand() * 0.6,
+          w: 0.6 + s.rand() * 0.8,
         });
       }
       s.acc = 0;
       s.ang = null;
     },
     seg(ctx, a, b, s) {
+      const size = s.size * b.pr;
+      prep(ctx);
+      segLine(ctx, a, b, Math.max(1, size * 0.72));
       const d = Math.hypot(b.x - a.x, b.y - a.y);
       if (d < 0.01) return;
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
@@ -57,14 +52,12 @@ export const BRUSHES = {
       let delta = ang - s.ang;
       delta = Math.atan2(Math.sin(delta), Math.cos(delta));
       s.ang += delta * 0.3;
-      const size = s.size * b.pr;
       s.acc += d;
       if (s.acc < Math.max(1.5, size * 0.12)) return;
       s.acc = 0;
       const dx = Math.cos(s.ang), dy = Math.sin(s.ang);
       const len = size * 0.45;
-      const bw = (size / s.bristles.length) * 1.4;
-      prep(ctx);
+      const bw = (size / s.bristles.length) * 1.3;
       for (const br of s.bristles) {
         const cx = b.x - dy * br.off * size;
         const cy = b.y + dx * br.off * size;
@@ -80,7 +73,6 @@ export const BRUSHES = {
   },
   gomme: {
     label: 'Gomme',
-    hint: "Efface la peinture et rend l'esquisse.",
     erase: true,
     seg(ctx, a, b, s) {
       prep(ctx);

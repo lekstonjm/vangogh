@@ -7,6 +7,8 @@ Une application web (PWA) pour peindre par numéros sur l'esquisse au crayon d'u
 - Il peut aussi choisir une autre nuance. Le tableau apparaît alors teinté de cette couleur, en gardant sa lumière et ses coups de pinceau.
 - Les numéros et le « guide débutant » aident à débuter ; on peut les masquer pour peindre librement.
 
+Le jeu se joue à l'horizontale, la toile en plein écran. Un seul menu (☰) regroupe la brosse, la gomme, les couleurs et les réglages. Des lumières vivantes animent discrètement les parties peintes : scintillement des étoiles, lune qui respire, vagues de ton dans les tourbillons (`js/lights.js`, décrites par tableau dans `js/catalog.js`).
+
 Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur peut annuler, rétablir ou gommer pour corriger.
 
 ## Tableaux
@@ -29,7 +31,7 @@ L'outil crée `paintings/mon-tableau/` avec les fichiers suivants :
 - `zones.png` : la carte des zones, avec l'identifiant de zone codé R + 256·G ;
 - `data.json` : la palette numérotée et la position de chaque numéro.
 
-Il reste à ajouter le tableau dans `js/catalog.js` (cartel, noms des couleurs), puis ses fichiers dans `sw.js`, et à incrémenter `VERSION`.
+Il reste à ajouter le tableau dans `js/catalog.js` (cartel, noms des couleurs, effets de lumière facultatifs), puis ses fichiers dans `sw.js`, et à incrémenter `VERSION`.
 
 ## Lancer en local
 

@@ -1,0 +1,248 @@
+// Effets de lumière, discrets, sur les parties révélées du tableau.
+//   · tone : des vagues de ton qui parcourent le ciel et tournent dans les
+//            tourbillons (calque en « lumière douce »)
+//   · glow : le scintillement des étoiles, la lumière de la lune qui respire,
+//            les fenêtres du village qui vacillent (calque en « superposition »)
+// Les deux calques ne s'affichent que là où le joueur a déjà peint.
+
+const TW = 320, TH = 256; // résolution des vagues de ton (adoucie à l'affichage)
+const FW = 800, FH = 640; // résolution des calques visibles
+const FRAME = 1000 / 30;
+
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  const n = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    let acc = 0;
+    for (let x = -r; x <= r; x++) acc += src[y * w + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[y * w + x] = acc / n;
+      acc += src[y * w + Math.min(w - 1, x + r + 1)] - src[y * w + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = acc / n;
+      acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+
+function sprite(size, stops) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, col] of stops) grad.addColorStop(o, col);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  return c;
+}
+
+const STAR = sprite(128, [[0, 'rgba(255,252,225,1)'], [0.18, 'rgba(255,240,170,0.85)'], [0.5, 'rgba(250,225,140,0.28)'], [1, 'rgba(240,210,120,0)']]);
+const HALO = sprite(256, [[0, 'rgba(255,240,170,0.9)'], [0.45, 'rgba(250,230,150,0.45)'], [0.75, 'rgba(215,235,190,0.15)'], [1, 'rgba(200,230,200,0)']]);
+const RING = sprite(256, [[0, 'rgba(255,240,180,0)'], [0.78, 'rgba(255,240,180,0)'], [0.88, 'rgba(255,240,180,0.55)'], [1, 'rgba(255,240,180,0)']]);
+const WINDOW = sprite(64, [[0, 'rgba(255,215,120,1)'], [0.35, 'rgba(255,180,80,0.5)'], [1, 'rgba(255,160,60,0)']]);
+
+export class Lights {
+  constructor(toneCanvas, glowCanvas) {
+    this.tone = toneCanvas;
+    this.glow = glowCanvas;
+    for (const c of [toneCanvas, glowCanvas]) { c.width = FW; c.height = FH; }
+    this.toneCtx = toneCanvas.getContext('2d');
+    this.glowCtx = glowCanvas.getContext('2d');
+    this.small = document.createElement('canvas');
+    this.small.width = TW; this.small.height = TH;
+    this.smallCtx = this.small.getContext('2d');
+    this.img = this.smallCtx.createImageData(TW, TH);
+    this.mask = document.createElement('canvas');
+    this.mask.width = FW; this.mask.height = FH;
+    this.maskCtx = this.mask.getContext('2d');
+    this.fx = null;
+    this.on = false;
+    this.full = false; // tableau original affiché : tout s'anime
+    this.raf = 0;
+    this.last = 0;
+    this.loop = this.loop.bind(this);
+    document.addEventListener('visibilitychange', () => this.sync());
+  }
+
+  // Prépare les vagues pour un tableau. fx : description dans le catalogue.
+  setup(pt, fx) {
+    this.fx = fx || null;
+    this.pt = pt;
+    this.terms = [];
+    if (!fx) { this.clear(); this.sync(); return; }
+    const sx = pt.W / TW, sy = pt.H / TH;
+
+    // Luminance du tableau, en petit.
+    const c = document.createElement('canvas');
+    c.width = TW; c.height = TH;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(pt.painting, 0, 0, TW, TH);
+    const px = g.getImageData(0, 0, TW, TH).data;
+
+    // Le ciel : sous la ligne d'horizon, sans les couleurs exclues (cyprès, village).
+    g.clearRect(0, 0, TW, TH);
+    g.fillStyle = '#fff';
+    g.beginPath();
+    fx.sky.forEach(([x, y], i) => (i ? g.lineTo(x / sx, y / sy) : g.moveTo(x / sx, y / sy)));
+    g.fill();
+    const poly = g.getImageData(0, 0, TW, TH).data;
+    const exclude = new Set(fx.skyExclude || []);
+    const raw = new Float32Array(TW * TH);
+    const L = new Float32Array(TW * TH);
+    for (let y = 0, i = 0; y < TH; y++) {
+      for (let x = 0; x < TW; x++, i++) {
+        L[i] = (0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) / 255;
+        const z = pt.zone[Math.floor((y + 0.5) * sy) * pt.W + Math.floor((x + 0.5) * sx)];
+        raw[i] = poly[i * 4 + 3] > 127 && !exclude.has(pt.colorOf[z]) ? 1 : 0;
+      }
+    }
+    const sky = boxBlur(boxBlur(raw, TW, TH, 2), TW, TH, 2);
+    this.sky = sky;
+    this.L = L;
+
+    // Chaque vague : amplitude × sin(phase − ω t), phase et amplitude précalculées.
+    const term = (omega, fn) => {
+      const s = new Float32Array(TW * TH), co = new Float32Array(TW * TH);
+      for (let y = 0, i = 0; y < TH; y++) {
+        for (let x = 0; x < TW; x++, i++) {
+          const [w, p] = fn(x * sx, y * sy, i);
+          s[i] = w * Math.sin(p);
+          co[i] = w * Math.cos(p);
+        }
+      }
+      this.terms.push({ omega, s, co });
+    };
+    // Un frémissement qui court le long des touches (suit la luminance).
+    term(fx.shimmer?.speed ?? 1.1, (x, y, i) => [sky[i] * 0.5, L[i] * 16 + x * 0.012 + y * 0.004]);
+    // Des bandes de lumière qui tournent en spirale dans chaque tourbillon.
+    for (const sw of fx.swirls || []) {
+      term(sw.speed ?? 0.9, (x, y, i) => {
+        const dx = x - sw.x, dy = y - sw.y;
+        const d = Math.hypot(dx, dy) / sw.r;
+        const w = sky[i] * Math.exp(-d * d * 1.2) * 1.1;
+        return [w, (sw.arms ?? 2) * Math.atan2(dy, dx) * (sw.dir ?? 1) - 7 * d];
+      });
+    }
+    this.updateMask();
+    this.sync();
+  }
+
+  updateMask(paintCanvas) {
+    if (paintCanvas) this.paint = paintCanvas;
+    const m = this.maskCtx;
+    m.globalCompositeOperation = 'copy';
+    if (this.full || !this.paint) {
+      m.fillStyle = '#000';
+      m.fillRect(0, 0, FW, FH);
+    } else {
+      m.drawImage(this.paint, 0, 0, FW, FH);
+    }
+    m.globalCompositeOperation = 'source-over';
+  }
+
+  setFull(on) {
+    this.full = on;
+    this.updateMask();
+  }
+
+  setOn(on) {
+    this.on = on;
+    this.sync();
+  }
+
+  sync() {
+    const run = this.on && this.fx && !document.hidden;
+    this.tone.hidden = this.glow.hidden = !run;
+    if (run && !this.raf) this.raf = requestAnimationFrame(this.loop);
+    if (!run && this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+    if (!run) this.clear();
+  }
+
+  clear() {
+    this.toneCtx.clearRect(0, 0, FW, FH);
+    this.glowCtx.clearRect(0, 0, FW, FH);
+  }
+
+  loop(now) {
+    this.raf = requestAnimationFrame(this.loop);
+    if (now - this.last < FRAME) return;
+    this.last = now;
+    this.draw(now / 1000);
+  }
+
+  draw(t) {
+    this.drawTone(t);
+    this.drawGlow(t);
+  }
+
+  drawTone(t) {
+    const d = this.img.data;
+    const { sky, L, terms } = this;
+    const cs = terms.map((k) => Math.cos(k.omega * t));
+    const sn = terms.map((k) => Math.sin(k.omega * t));
+    const n = TW * TH;
+    for (let i = 0; i < n; i++) {
+      let v = 0;
+      for (let j = 0; j < terms.length; j++) v += terms[j].s[i] * cs[j] - terms[j].co[i] * sn[j];
+      const g = 128 + v * 46 * (0.55 + L[i]);
+      const o = i * 4;
+      d[o] = g + 6; d[o + 1] = g + 3; d[o + 2] = g - 2; // un soupçon de chaleur
+      d[o + 3] = sky[i] * 255;
+    }
+    this.smallCtx.putImageData(this.img, 0, 0);
+    const c = this.toneCtx;
+    c.globalCompositeOperation = 'copy';
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(this.small, 0, 0, FW, FH);
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(this.mask, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  drawGlow(t) {
+    const c = this.glowCtx;
+    const k = FW / this.pt.W;
+    c.clearRect(0, 0, FW, FH);
+    c.globalCompositeOperation = 'lighter';
+    for (const [i, l] of (this.fx.lights || []).entries()) {
+      const ph = i * 2.399; // phases décalées, d'une lumière à l'autre
+      const x = l.x * k, y = l.y * k, r = l.r * k;
+      if (l.kind === 'moon') {
+        // La lune respire lentement, et une onde de lumière s'en éloigne.
+        const breath = 0.5 + 0.5 * Math.sin(t * 0.7);
+        c.globalAlpha = 0.16 + 0.14 * breath;
+        const R = r * (1.05 + 0.05 * breath);
+        c.drawImage(HALO, x - R, y - R, 2 * R, 2 * R);
+        for (const off of [0, 0.5]) {
+          const u = (t / 7 + off) % 1;
+          const RR = r * (0.7 + 0.9 * u);
+          c.globalAlpha = 0.22 * Math.sin(Math.PI * u);
+          c.drawImage(RING, x - RR, y - RR, 2 * RR, 2 * RR);
+        }
+      } else if (l.kind === 'window') {
+        const f = 0.5 + 0.3 * Math.sin(t * 3.1 + ph) + 0.2 * Math.sin(t * 7.3 + ph * 2);
+        c.globalAlpha = 0.18 + 0.3 * f;
+        const R = r * 1.8;
+        c.drawImage(WINDOW, x - R, y - R, 2 * R, 2 * R);
+      } else {
+        // Les étoiles scintillent, chacune à son rythme.
+        const a = 0.5 + 0.5 * Math.sin(t * (1.3 + (i % 5) * 0.23) + ph);
+        const b = 0.5 + 0.5 * Math.sin(t * (3.7 + (i % 3) * 0.6) + ph * 3);
+        c.globalAlpha = 0.1 + 0.22 * a * (0.55 + 0.45 * b);
+        const R = r * (0.95 + 0.12 * a);
+        c.drawImage(STAR, x - R, y - R, 2 * R, 2 * R);
+      }
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(this.mask, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+  }
+}
