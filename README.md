@@ -22,6 +22,15 @@ Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur
 | Henri Matisse, *La Tristesse du roi* (1952) | Wikimedia Commons, `La_Tristesse_du_roi.jpg` ; domaine public en France depuis 2025 (Matisse est mort en 1954), statut à vérifier dans les autres pays |
 | Pierre Bonnard, *Le Chat blanc* (1894) | Wikimedia Commons, `Le_Chat_blanc.jpg`, domaine public (recadré sans les bords nus du carton) |
 
+## Œuf de Pâques
+
+Une fois *Le Chat blanc* entièrement révélé, le chat cligne de l'œil. Le toucher
+le fait « s'échapper » : une fenêtre affiche son QR code au format « chat d'ami »
+du jeu [Chats Sauvages](https://lekstonjm.github.io/chats-sauvages/)
+(`paintings/chat-blanc/chat-sauvage.svg`). Il suffit de le viser depuis
+« Partir en chasse » pour le capturer (une fois par joueur). Le génome et l'URL
+sont décrits dans `js/catalog.js` (`easterEgg`).
+
 ## Ajouter un tableau
 
 ```sh

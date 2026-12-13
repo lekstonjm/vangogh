@@ -357,6 +357,11 @@ dialog.cartel { width: min(560px, calc(100vw - 32px)); background: #f4efe3; colo
 .c-tip .label { color: #8a7d68; }
 .c-tip p { margin: 6px 0 0; font-family: var(--serif); font-style: italic; line-height: 1.5; }
 
+dialog.escaped { width: min(620px, calc(100vw - 32px)); }
+.egg-body { display: flex; gap: 20px; align-items: center; }
+.egg-body img { flex: none; width: min(240px, 40vw, 52vh); height: auto; aspect-ratio: 1; background: #fff; border-radius: 10px; padding: 6px; }
+.egg-body p { margin: 0 0 12px; color: var(--ink-2); line-height: 1.45; }
+.egg-body .text-btn { display: inline-block; text-decoration: none; margin-top: 4px; }
 dialog.confirm { width: min(400px, calc(100vw - 32px)); }
 .confirm h2 { margin: 0 0 8px; font-family: var(--serif); font-weight: normal; font-size: 26px; }
 .confirm p { color: var(--ink-2); margin: 0 0 20px; }

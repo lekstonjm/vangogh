@@ -568,6 +568,22 @@ let paintPointer = null;
 let blocked = false; // après un zoom ou un appui long, on attend que tous les doigts soient levés
 let twoTap = null;
 
+// Œuf de Pâques : sur un tableau révélé, toucher l'animal le libère.
+let eggTap = null;
+function eggHit(e) {
+  const egg = paintingById(state.paintingId).easterEgg;
+  if (!egg || !state.complete) return false;
+  const p = toCanvas(e);
+  return ((p.x - egg.x) / egg.rx) ** 2 + ((p.y - egg.y) / egg.ry) ** 2 <= 1;
+}
+function openEgg() {
+  const egg = paintingById(state.paintingId).easterEgg;
+  $('eggQr').src = egg.qr;
+  $('eggLink').href = egg.url;
+  closeMenu();
+  $('escaped').showModal();
+}
+
 function pinchState() {
   const [a, b] = [...touches.values()];
   return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
@@ -597,6 +613,7 @@ frame.addEventListener('pointerdown', (e) => {
   }
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (blocked || paintPointer !== null || !pt) return;
+  if (eggHit(e)) { e.preventDefault(); eggTap = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
   e.preventDefault();
   paintPointer = e.pointerId;
   frame.setPointerCapture(e.pointerId);
@@ -625,6 +642,11 @@ frame.addEventListener('pointermove', (e) => {
 });
 
 const release = (e) => {
+  if (eggTap && eggTap.id === e.pointerId) {
+    const still = Math.hypot(e.clientX - eggTap.x, e.clientY - eggTap.y) < 14;
+    eggTap = null;
+    if (still && e.type === 'pointerup' && touches.size <= 1) openEgg();
+  }
   touches.delete(e.pointerId);
   if (touches.size < 2) zoom.endPinch();
   if (touches.size === 0) {

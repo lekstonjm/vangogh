@@ -206,7 +206,16 @@ export const PAINTINGS = [
       lights: [
         { kind: 'breath', x: 612, y: 700, r: 330, ry: 420, rate: 1.3 },
         { kind: 'dapples', x: 500, y: 1290, r: 420, ry: 220, count: 7, size: 70 },
+        // Le chat cligne de l'œil… (indice de l'œuf de Pâques).
+        { kind: 'glint', x: 470, y: 545, r: 16 },
       ],
+    },
+    // Œuf de Pâques : une fois le tableau révélé, toucher le chat le fait
+    // s'échapper vers le jeu Chats Sauvages, sous forme de « chat d'ami ».
+    easterEgg: {
+      x: 612, y: 700, rx: 300, ry: 430,
+      qr: 'paintings/chat-blanc/chat-sauvage.svg',
+      url: 'https://lekstonjm.github.io/chats-sauvages/#c=CS1~vangogh~bonnard1894~Le%20Chat%20blanc~Pierre%20Bonnard~KKBBAAAABBAADDccGGVV--ggmmEENNAAmmmmZZ22WW55NN__ZZmm__JJ',
     },
   },
 ];

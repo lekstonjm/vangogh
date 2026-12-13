@@ -1,6 +1,6 @@
 // Service worker : l'atelier fonctionne entièrement hors ligne.
 // Changer VERSION à chaque mise en ligne pour renouveler le cache.
-const VERSION = 'vangogh-v11';
+const VERSION = 'vangogh-v12';
 
 const ASSETS = [
   './',
@@ -40,6 +40,7 @@ const ASSETS = [
   './paintings/chat-blanc/sketch.jpg',
   './paintings/chat-blanc/zones.png',
   './paintings/chat-blanc/data.json',
+  './paintings/chat-blanc/chat-sauvage.svg',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
