@@ -86,6 +86,7 @@ def main():
     ap.add_argument('--pencil', type=float, default=0.62, help='force du trait de crayon')
     ap.add_argument('--merge-de', type=float, default=0, help='fusionne les couleurs plus proches que cet écart (Lab), ex. 12')
     ap.add_argument('--smooth', type=int, default=7, help='lissage des frontières des zones (taille du filtre, impair)')
+    ap.add_argument('--floor', type=float, default=0, help="gris le plus foncé du trait (0 à 255) : évite les taches d'encre dans les noirs")
     ap.add_argument('--shade', type=float, default=0, help='ombrage léger des volumes (0 à 1)')
     a = ap.parse_args()
 
@@ -200,6 +201,10 @@ def main():
     inv_blur = ndi.gaussian_filter(255 - gray, 6)
     dodge = np.clip(gray * 255 / np.maximum(1, 255 - inv_blur), 0, 255)
     sketch = 255 - (255 - dodge) * a.pencil  # trait de graphite, ni trop noir ni trop pâle
+    if a.floor:
+        # Un trait de graphite a un gris plancher : on adoucit ce qui descend en dessous.
+        f = a.floor
+        sketch = np.where(sketch < f * 1.5, f + (sketch / (f * 1.5)) ** 2 * f * 0.5, sketch)
     if a.shade:
         tone = ndi.gaussian_filter(gray0, 4) / 255
         sketch = sketch * (1 - a.shade * (1 - tone))

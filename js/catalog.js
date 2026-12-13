@@ -220,6 +220,40 @@ export const PAINTINGS = [
       url: 'https://lekstonjm.github.io/chats-sauvages/#c=CS1~vangogh~bonnard1894~Le%20Chat%20blanc~Pierre%20Bonnard~KKBBAAAABBAADDccGGVV--ggmmEENNAAmmmmZZ22WW55NN__ZZmm__JJ',
     },
   },
+  {
+    id: 'joyeux-farceurs',
+    thumb: 'center 62%', // cadrage de la vignette dans la galerie
+    title: 'Les Joyeux Farceurs',
+    artist: 'Henri Rousseau',
+    date: '1906',
+    medium: 'Huile sur toile, 145,7 × 113,3 cm',
+    place: 'Philadelphia Museum of Art',
+    credit: 'Reproduction : Wikimedia Commons, domaine public',
+    text: "Le Douanier Rousseau n'a jamais quitté la France : ses jungles naissent au Jardin des Plantes, dans les serres et les livres illustrés. Feuille par feuille, il superpose des dizaines de verts, découpés net comme dans un herbier. Au cœur de ce décor luxuriant, une bande de singes s'amuse avec une bouteille de lait et un gratte-dos renversés, sous le regard d'un oiseau blanc perché sur sa branche. Moqué de son vivant pour sa naïveté, Rousseau fut admiré par Picasso et par les surréalistes.",
+    tip: "Rousseau peignait vert par vert, du plus sombre au plus clair. Faites comme lui : remplissez d'abord les fonds foncés, puis posez les feuilles claires par-dessus.",
+    colors: [
+      'Noir de fumée', 'Vert sombre', "Terre d'ombre", 'Vert de vessie', 'Vert de fougère', 'Rouille',
+      'Vert olive', 'Vert de feuille', 'Ocre doré', 'Vert tilleul', 'Blanc cassé', 'Bleu de ciel',
+    ],
+    // Effets de lumière (coordonnées dans l'image de 1200 × 1567).
+    effects: {
+      // Tout le feuillage frémit ; les singes, l'oiseau, la fleur et le ciel restent calmes.
+      sky: [[0, 0], [1200, 0], [1200, 1567], [0, 1567]],
+      skyExclude: [0, 2, 5, 10, 11],
+      shimmer: { speed: 1.1, amp: 0.9 },
+      lights: [
+        // Le jour perce par la trouée du ciel et des taches de soleil glissent sur les feuilles.
+        { kind: 'dawn', x: 800, y: 90, r: 300 },
+        { kind: 'dapples', x: 600, y: 560, r: 480, ry: 380, count: 8, size: 60 },
+        // La grande fleur blanche respire doucement.
+        { kind: 'breath', x: 160, y: 810, r: 70, ry: 120, rate: 0.9 },
+        // Les singes farceurs clignent des yeux.
+        { kind: 'glint', x: 985, y: 1297, r: 9 },
+        { kind: 'glint', x: 1017, y: 1297, r: 9 },
+        { kind: 'glint', x: 645, y: 1112, r: 9 },
+      ],
+    },
+  },
 ];
 
 export const paintingById = (id) => PAINTINGS.find((p) => p.id === id) || PAINTINGS[0];

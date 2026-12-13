@@ -21,6 +21,7 @@ Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur
 | Pierre-Narcisse Guérin, *L'Aurore et Céphale* (1810) | Wikimedia Commons, `L'Aurore_et_Céphale_-_Pierre-Narcisse_Guérin_-_Musée_du_Louvre_Peintures_RF_513.jpg`, domaine public |
 | Henri Matisse, *La Tristesse du roi* (1952) | Wikimedia Commons, `La_Tristesse_du_roi.jpg` ; domaine public en France depuis 2025 (Matisse est mort en 1954), statut à vérifier dans les autres pays |
 | Pierre Bonnard, *Le Chat blanc* (1894) | Wikimedia Commons, `Le_Chat_blanc.jpg`, domaine public (recadré sans les bords nus du carton) |
+| Henri Rousseau, *Les Joyeux Farceurs* (1906) | Wikimedia Commons, `Henri_Rousseau_-_The_Merry_Jesters.jpg`, domaine public (original de 611 × 796 px, débruité puis agrandi) |
 
 ## Œuf de Pâques
 
@@ -43,6 +44,8 @@ Pour une peinture par points (Seurat), adoucir l'image avant l'esquisse : `--pre
 Pour un clair-obscur, fusionner les noirs trop proches : `--merge-de 8` (Le Nouveau-né : `--colors 14 --merge-de 8 --segments 800 --min-zone 0.0009 --presmooth 1.2 --pencil 0.9 --shade 0.18`).
 
 Pour des dégradés lisses (ciels, nuages), arrondir les frontières des zones avec `--smooth 21` (L'Aurore et Céphale : `--width 1200 --colors 12 --merge-de 8 --segments 2200 --smooth 21 --min-zone 0.0006 --presmooth 0.8 --pencil 0.85 --shade 0.15`).
+
+Pour une source basse définition aux noirs profonds, débruiter l'image avant (débruitage TV, puis agrandissement Lanczos) et adoucir les traits trop noirs avec `--floor 80` (Les Joyeux Farceurs : `--width 1200 --colors 12 --merge-de 8 --segments 1800 --min-zone 0.0006 --presmooth 1.2 --pencil 1.0 --shade 0.15 --floor 80`).
 
 L'outil crée `paintings/mon-tableau/` avec les fichiers suivants :
 
