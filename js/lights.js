@@ -128,7 +128,7 @@ export class Lights {
       this.terms.push({ omega, s, co });
     };
     // Un frémissement qui court le long des touches (suit la luminance).
-    if (fx.shimmer !== false) term(fx.shimmer?.speed ?? 1.1, (x, y, i) => [sky[i] * 0.5, L[i] * 16 + x * 0.012 + y * 0.004]);
+    if (fx.shimmer !== false) term(fx.shimmer?.speed ?? 1.1, (x, y, i) => [sky[i] * (fx.shimmer?.amp ?? 0.5), L[i] * 16 + x * 0.012 + y * 0.004]);
     // Une flamme : toute la lumière qu'elle donne palpite avec elle, plus fort près de la source.
     for (const fl of fx.flames || []) {
       for (const [omega, amp] of [[2.3, 0.55], [5.1, 0.4], [8.7, 0.25]]) {
@@ -312,6 +312,15 @@ export class Lights {
         c.globalAlpha = A(0.18 + 0.32 * f);
         const R = r * (0.9 + 0.15 * f);
         c.drawImage(DAWN, x - R, y - R * 0.6, 2 * R, 1.2 * R);
+      } else if (l.kind === 'sound') {
+        // La musique : des ondes qui partent de l'instrument, au rythme du jeu.
+        const period = l.period ?? 2.4;
+        for (const off of [0, 1 / 3, 2 / 3]) {
+          const u = (t / period + off) % 1;
+          const RR = r * (0.15 + 0.85 * u);
+          c.globalAlpha = A(0.7 * Math.sin(Math.PI * u) * (1 - u));
+          c.drawImage(RING, x - RR, y - RR, 2 * RR, 2 * RR);
+        }
       } else if (l.kind === 'glint') {
         // Un reflet sur l'eau : bref éclat, puis plus rien.
         const f = Math.max(0, Math.sin(t * (1.7 + (i % 4) * 0.35) + ph)) ** 6;

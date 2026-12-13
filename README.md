@@ -19,6 +19,7 @@ Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur
 | Georges Seurat, *Un dimanche après-midi à l'île de la Grande Jatte* (1884-1886) | Wikimedia Commons, `A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg`, domaine public (recadré sans la bordure peinte) |
 | Georges de La Tour, *Le Nouveau-né* (vers 1645-1648) | Wikimedia Commons, `Georges_de_La_Tour_-_The_New-born_-_WGA12349.jpg`, domaine public |
 | Pierre-Narcisse Guérin, *L'Aurore et Céphale* (1810) | Wikimedia Commons, `L'Aurore_et_Céphale_-_Pierre-Narcisse_Guérin_-_Musée_du_Louvre_Peintures_RF_513.jpg`, domaine public |
+| Henri Matisse, *La Tristesse du roi* (1952) | Wikimedia Commons, `La_Tristesse_du_roi.jpg` ; domaine public en France depuis 2025 (Matisse est mort en 1954), statut à vérifier dans les autres pays |
 
 ## Ajouter un tableau
 

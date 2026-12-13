@@ -155,6 +155,37 @@ export const PAINTINGS = [
       ],
     },
   },
+  {
+    id: 'tristesse-roi',
+    title: 'La Tristesse du roi',
+    artist: 'Henri Matisse',
+    date: '1952',
+    medium: 'Papiers gouachés, découpés et collés sur toile, 292 × 386 cm',
+    place: "Centre Pompidou, Musée national d'art moderne, Paris",
+    credit: 'Reproduction : Wikimedia Commons ; œuvre dans le domaine public en France depuis 2025',
+    text: "À plus de quatre-vingts ans, affaibli, Matisse ne peint presque plus : il « dessine dans la couleur » en découpant aux ciseaux des papiers qu'il a fait peindre à la gouache. La Tristesse du roi est l'une de ses dernières grandes compositions, et sans doute un ultime autoportrait. Au centre, une figure noire joue de la guitare ; autour d'elle, une odalisque verte et une danseuse, tandis que des feuilles jaunes, pétales ou pièces d'or, volent comme des souvenirs heureux. Le thème rappelle David jouant de la harpe pour consoler le roi Saül.",
+    tip: "Ici, pas de dégradé : chaque forme est un papier découpé. Peignez chaque zone d'un geste franc, comme Matisse coupait aux ciseaux.",
+    colors: [
+      'Noir', 'Rose fuchsia', 'Bleu outremer', 'Gris de plomb', 'Rouge terre', 'Vert émeraude',
+      'Bleu pervenche', 'Vert tilleul', 'Orangé', 'Jaune-vert', 'Blanc cassé', 'Jaune citron',
+    ],
+    // Effets de lumière (coordonnées dans l'image de 1600 × 1210).
+    effects: {
+      // Un souffle de lumière passe sur les feuilles jaunes, et seulement sur elles.
+      sky: [[0, 0], [1600, 0], [1600, 1210], [0, 1210]],
+      skyExclude: [0, 1, 2, 3, 4, 5, 6, 7, 10],
+      shimmer: { speed: 1.6, amp: 1.4 },
+      lights: [
+        { kind: 'sound', x: 669, y: 595, r: 460, period: 2.4 },
+        { kind: 'glint', x: 458, y: 217, r: 28 },
+        { kind: 'glint', x: 500, y: 583, r: 28 },
+        { kind: 'glint', x: 527, y: 800, r: 28 },
+        { kind: 'glint', x: 686, y: 803, r: 28 },
+        { kind: 'glint', x: 849, y: 709, r: 28 },
+        { kind: 'glint', x: 826, y: 1022, r: 28 },
+      ],
+    },
+  },
 ];
 
 export const paintingById = (id) => PAINTINGS.find((p) => p.id === id) || PAINTINGS[0];
