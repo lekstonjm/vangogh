@@ -186,6 +186,29 @@ export const PAINTINGS = [
       ],
     },
   },
+  {
+    id: 'chat-blanc',
+    title: 'Le Chat blanc',
+    artist: 'Pierre Bonnard',
+    date: '1894',
+    medium: 'Huile sur carton, 51 × 33 cm',
+    place: "Musée d'Orsay, Paris",
+    credit: 'Reproduction : Wikimedia Commons, domaine public',
+    text: "Un chat blanc s'étire, dos rond, pattes raides comme des échasses, la queue dressée en point d'interrogation. Membre du groupe des Nabis, nourri d'estampes japonaises, le jeune Bonnard déforme la silhouette avec humour pour saisir le geste plutôt que l'anatomie. Peinte sur carton, laissé visible par endroits, la scène tient de l'esquisse et du croquis pris sur le vif : toute la tendresse amusée du peintre pour les chats, qu'il ne cessera de peindre.",
+    tip: "Gardez le chat pour la fin : peignez d'abord le feuillage et la terre, et le blanc ressortira d'autant mieux.",
+    colors: ['Vert de lierre', "Brun d'écorce", "Terre d'ombre", 'Terre de Sienne', 'Bistre', 'Ocre rousse', 'Gris de lin', 'Blanc crème'],
+    // Effets de lumière (coordonnées dans l'image de 1000 × 1594).
+    effects: {
+      // Le feuillage et la terre frémissent ; le chat reste calme.
+      sky: [[0, 0], [1000, 0], [1000, 1594], [0, 1594]],
+      skyExclude: [6, 7],
+      shimmer: { speed: 0.8, amp: 0.7 },
+      lights: [
+        { kind: 'breath', x: 612, y: 700, r: 330, ry: 420, rate: 1.3 },
+        { kind: 'dapples', x: 500, y: 1290, r: 420, ry: 220, count: 7, size: 70 },
+      ],
+    },
+  },
 ];
 
 export const paintingById = (id) => PAINTINGS.find((p) => p.id === id) || PAINTINGS[0];

@@ -50,6 +50,8 @@ const GLINT = sprite(64, [[0, 'rgba(255,255,250,1)'], [0.25, 'rgba(250,250,240,0
 const CANDLE = sprite(256, [[0, 'rgba(255,225,160,1)'], [0.12, 'rgba(255,190,110,0.75)'], [0.4, 'rgba(240,130,60,0.25)'], [1, 'rgba(200,90,40,0)']]);
 const DAWN = sprite(256, [[0, 'rgba(255,190,175,0.9)'], [0.4, 'rgba(250,170,160,0.4)'], [1, 'rgba(240,160,160,0)']]);
 const PETAL = sprite(32, [[0, 'rgba(255,245,240,1)'], [0.4, 'rgba(255,225,230,0.6)'], [1, 'rgba(255,215,225,0)']]);
+const SOFT = sprite(256, [[0, 'rgba(255,252,240,0.9)'], [0.5, 'rgba(255,248,230,0.4)'], [1, 'rgba(255,245,225,0)']]);
+const SUN = sprite(128, [[0, 'rgba(255,235,170,0.95)'], [0.5, 'rgba(255,220,140,0.45)'], [1, 'rgba(255,210,120,0)']]);
 const WINDOW = sprite(64, [[0, 'rgba(255,215,120,1)'], [0.35, 'rgba(255,180,80,0.5)'], [1, 'rgba(255,160,60,0)']]);
 
 export class Lights {
@@ -320,6 +322,24 @@ export class Lights {
           const RR = r * (0.15 + 0.85 * u);
           c.globalAlpha = A(0.7 * Math.sin(Math.PI * u) * (1 - u));
           c.drawImage(RING, x - RR, y - RR, 2 * RR, 2 * RR);
+        }
+      } else if (l.kind === 'breath') {
+        // Une respiration paisible : une lueur douce qui monte et redescend.
+        const f = 0.5 + 0.5 * Math.sin(t * (l.rate ?? 1.4) + ph);
+        c.globalAlpha = A(0.12 + 0.3 * f);
+        const rx = r * (1 + 0.04 * f), ry = (l.ry ?? l.r) * k * (1 + 0.06 * f);
+        c.drawImage(SOFT, x - rx, y - ry, 2 * rx, 2 * ry);
+      } else if (l.kind === 'dapples') {
+        // Des taches de soleil passent à travers les feuilles et glissent sur le sol.
+        const n = l.count ?? 7;
+        const ry = (l.ry ?? l.r) * k;
+        for (let j = 0; j < n; j++) {
+          const px = x + r * Math.sin(t * (0.07 + j * 0.013) + j * 2.1);
+          const py = y + ry * Math.sin(t * (0.09 + j * 0.011) + j * 1.3);
+          const f = 0.5 + 0.5 * Math.sin(t * (0.5 + j * 0.07) + j);
+          c.globalAlpha = A(0.18 + 0.32 * f);
+          const sz = (l.size ?? 60) * k * (0.7 + 0.5 * f);
+          c.drawImage(SUN, px - sz, py - sz * 0.7, 2 * sz, 1.4 * sz);
         }
       } else if (l.kind === 'glint') {
         // Un reflet sur l'eau : bref éclat, puis plus rien.
