@@ -121,6 +121,7 @@ export const PAINTINGS = [
   },
   {
     id: 'aurore-cephale',
+    thumb: 'center 20%', // cadrage de la vignette dans la galerie
     title: "L'Aurore et Céphale",
     artist: 'Pierre-Narcisse Guérin',
     date: '1810',
@@ -188,6 +189,7 @@ export const PAINTINGS = [
   },
   {
     id: 'chat-blanc',
+    thumb: 'center 38%', // cadrage de la vignette dans la galerie
     title: 'Le Chat blanc',
     artist: 'Pierre Bonnard',
     date: '1894',

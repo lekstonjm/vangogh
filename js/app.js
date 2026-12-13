@@ -591,7 +591,6 @@ function pinchState() {
 
 frame.addEventListener('pointerdown', (e) => {
   if (zoom.panning || e.target.closest('.burger')) return;
-  lockLandscape();
   if (state.original) {
     showOriginal(false);
     blocked = true;
@@ -665,19 +664,16 @@ frame.addEventListener('pointercancel', release);
 frame.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') cursorEl.style.display = 'none'; });
 
 /* ------------------------------------------------------------------ */
-/* Paysage                                                              */
-/* ------------------------------------------------------------------ */
-let lockTried = false;
-function lockLandscape() {
-  if (lockTried) return;
-  lockTried = true;
-  // N'aboutit qu'en application installée ou en plein écran ; sinon, l'écran « Tournez » s'en charge.
-  screen.orientation?.lock?.('landscape').catch(() => {});
-}
-
-/* ------------------------------------------------------------------ */
 /* Galerie et cartel                                                    */
 /* ------------------------------------------------------------------ */
+// Vignette recadrée (comme object-fit: cover) sans déformer le tableau.
+function drawCover(c, img, focus = 'center') {
+  const [fx, fy] = focus.split(' ').map((v) => (v === 'center' ? 0.5 : parseFloat(v) / 100));
+  const s = Math.max(c.width / img.width, c.height / img.height);
+  const w = c.width / s, h = c.height / s;
+  c.getContext('2d').drawImage(img, (img.width - w) * fx, (img.height - h) * (fy ?? 0.5), w, h, 0, 0, c.width, c.height);
+}
+
 async function openGallery() {
   closeMenu();
   if (dirty) await flushSave();
@@ -696,11 +692,12 @@ async function openGallery() {
     const img = document.createElement('img');
     img.src = `paintings/${p.id}/sketch.jpg`;
     img.alt = '';
+    img.style.objectPosition = p.thumb || 'center';
     imgBox.append(img);
     if (byId[p.id]) {
       const c = document.createElement('canvas');
       c.width = 400; c.height = 320;
-      createImageBitmap(byId[p.id].blob).then((b) => c.getContext('2d').drawImage(b, 0, 0, c.width, c.height)).catch(() => {});
+      createImageBitmap(byId[p.id].blob).then((b) => drawCover(c, b, p.thumb)).catch(() => {});
       imgBox.append(c);
       const badge = document.createElement('span');
       badge.className = 'badge';

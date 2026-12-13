@@ -7,7 +7,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#14120f",
   "theme_color": "#14120f",
   "categories": ["entertainment", "education", "art"],
