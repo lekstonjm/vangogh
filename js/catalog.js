@@ -6,6 +6,7 @@
 export const PAINTINGS = [
   {
     id: 'nuit-etoilee',
+    base: true, // proposé d'emblée ; les autres se débloquent
     title: 'La Nuit étoilée',
     artist: 'Vincent van Gogh',
     date: 'juin 1889',
@@ -98,6 +99,7 @@ export const PAINTINGS = [
   },
   {
     id: 'nouveau-ne',
+    base: true, // proposé d'emblée ; les autres se débloquent
     title: 'Le Nouveau-né',
     artist: 'Georges de La Tour',
     date: 'vers 1645-1648',
@@ -189,6 +191,7 @@ export const PAINTINGS = [
   },
   {
     id: 'chat-blanc',
+    base: true, // proposé d'emblée ; les autres se débloquent
     thumb: 'center 38%', // cadrage de la vignette dans la galerie
     title: 'Le Chat blanc',
     artist: 'Pierre Bonnard',
@@ -255,5 +258,9 @@ export const PAINTINGS = [
     },
   },
 ];
+
+// Les trois tableaux de départ, puis ceux qui se débloquent quand ils sont tous révélés.
+export const BASE = PAINTINGS.filter((p) => p.base);
+export const BONUS = PAINTINGS.filter((p) => !p.base);
 
 export const paintingById = (id) => PAINTINGS.find((p) => p.id === id) || PAINTINGS[0];

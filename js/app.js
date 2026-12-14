@@ -1,5 +1,5 @@
 import { dims, clamp, rng } from './config.js';
-import { PAINTINGS, paintingById } from './catalog.js';
+import { BASE, BONUS, paintingById } from './catalog.js';
 import { BRUSHES } from './brushes.js';
 import { History } from './history.js';
 import { loadPainting, colorMask, edgesCanvas, drawNumbers, coverage } from './zones.js';
@@ -63,11 +63,16 @@ const state = {
   gain: prefs.gain ?? 0.6,
   forceLights: false, // debug
   complete: false,    // toutes les zones peintes : les lumières s'allument
+  done: new Set(prefs.done || []), // tableaux entièrement révélés
 };
+
+// Les tableaux bonus apparaissent une fois les trois tableaux de départ révélés.
+const unlocked = () => BASE.every((p) => state.done.has(p.id));
+const available = () => (unlocked() ? [...BASE, ...BONUS] : BASE);
 
 function persistPrefs() {
   const { paintingId, tool, size, custom, beginner, clip, numbers, lights: l, gain } = state;
-  savePrefs({ paintingId, tool, size, custom, beginner, clip, numbers, lights: l, gain });
+  savePrefs({ paintingId, tool, size, custom, beginner, clip, numbers, lights: l, gain, done: [...state.done] });
 }
 
 const W = () => dims.W;
@@ -279,6 +284,14 @@ function updateProgress() {
   if (complete !== state.complete) {
     state.complete = complete;
     syncLights(complete);
+    if (complete && !state.done.has(state.paintingId)) {
+      const wasUnlocked = unlocked();
+      state.done.add(state.paintingId);
+      persistPrefs();
+      if (before && !wasUnlocked && unlocked()) {
+        setTimeout(() => toast(`Bravo ! ${BONUS.length} nouveaux tableaux vous attendent dans la galerie.`, 7000), 6500);
+      }
+    }
     if (complete && before) {
       closeMenu();
       toast(state.lights ? 'Le tableau est entièrement révélé… regardez-le s\'éveiller.' : 'Le tableau est entièrement révélé. Bravo !', 6000);
@@ -682,7 +695,7 @@ async function openGallery() {
   const byId = Object.fromEntries(works.map((w) => [w.id, w]));
   const cards = $('cards');
   cards.innerHTML = '';
-  for (const p of PAINTINGS) {
+  for (const p of available()) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'card';
@@ -717,6 +730,9 @@ async function openGallery() {
     });
     cards.append(btn);
   }
+  const n = BASE.filter((p) => state.done.has(p.id)).length;
+  $('galleryHint').hidden = unlocked();
+  $('galleryHint').textContent = `Révélez entièrement ces trois tableaux pour en découvrir d'autres… (${n} / ${BASE.length})`;
   $('gallery').showModal();
 }
 
@@ -859,7 +875,8 @@ async function init() {
 
   const firstVisit = !prefs.paintingId;
   try {
-    await openPainting(state.paintingId || PAINTINGS[0].id);
+    const start = available().some((p) => p.id === state.paintingId) ? state.paintingId : BASE[0].id;
+    await openPainting(start);
   } catch (e) {
     console.error(e);
     $('loading').textContent = "Le tableau n'a pas pu être chargé. Vérifiez la connexion et rechargez la page.";

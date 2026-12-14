@@ -327,6 +327,7 @@ dialog[open] { animation: rise 0.22s ease-out; }
   background: rgba(27,25,22,0.85); color: var(--accent);
   font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
 }
+.gallery-hint { margin: 22px 0 0; text-align: center; font-family: var(--serif); font-style: italic; color: var(--ink-3); }
 .card-title { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.25; }
 .card-artist { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
 

@@ -13,6 +13,8 @@ Le travail est sauvegardé automatiquement sur l'appareil (IndexedDB). Le joueur
 
 ## Tableaux
 
+La galerie propose d'abord trois tableaux : *La Nuit étoilée*, *Le Nouveau-né* et *Le Chat blanc* (`base: true` dans `js/catalog.js`). Une fois les trois entièrement révélés, les autres apparaissent. La liste des tableaux révélés est gardée dans les préférences (`done`).
+
 | Tableau | Source |
 | --- | --- |
 | Vincent van Gogh, *La Nuit étoilée* (1889) | Wikimedia Commons, `VanGogh-starry_night_ballance1.jpg`, domaine public |
